@@ -1,0 +1,3 @@
+Muis op Missie in Unity, stap 2: de hele kaart, Pino, ingredienten, zelf koken, kookmenu, sleutels en deuren, chef Bert.
+Zet de map MuisOpMissie in Assets van een Unity 6 project (Universal 3D) en druk op Play.
+WASD = lopen, muis = kijken, spatie = springen, shift = bukken, Esc = muis loslaten.
