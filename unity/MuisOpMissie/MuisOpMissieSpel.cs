@@ -211,8 +211,8 @@ public class MuisOpMissieSpel : MonoBehaviour
             chef.SetParent(transform, false); foreach (var t in chef.GetComponentsInChildren<Transform>(true)) rest[t] = t.localRotation;
             if (cj.ContainsKey("body")) cBodyRest = cj["body"].localPosition; foreach (var k in CHJ) { cPose[k] = Vector3.zero; cWant[k] = Vector3.zero; }
             C = new Vector3(meta.game.chef.x, 0, meta.game.chef.z); cSt = "idle"; cCyc = 30f;
-            ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder); var rc = ring.GetComponent<Collider>(); if (rc != null) Destroy(rc); ring.transform.SetParent(transform, false); ring.transform.localScale = new Vector3(4.8f, 0.02f, 4.8f);
-            var rm = new Material(shUnlit); var red = new Color(1f, 0.12f, 0.08f, 1f); if (rm.HasProperty("_BaseColor")) rm.SetColor("_BaseColor", red); if (rm.HasProperty("_Color")) rm.SetColor("_Color", red); ring.GetComponent<Renderer>().sharedMaterial = rm; ring.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off; ring.SetActive(false);
+            ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder); var rc = ring.GetComponent<Collider>(); if (rc != null) Destroy(rc); ring.transform.SetParent(transform, false); ring.transform.localScale = new Vector3(4.8f, 0.01f, 4.8f);
+            var rm = MakeMat(new MatRec { t = "B", c = new float[] { 1f, 0.05f, 0.03f }, o = 0.4f, tr = true, side = 2, map = -1, e = new float[] { 0, 0, 0 }, dw = false }); ring.GetComponent<Renderer>().sharedMaterial = rm; ring.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off; ring.SetActive(false);
         }
         // Pino
         P = new Vector3(meta.start[0], meta.start[1], meta.start[2]); V = Vector3.zero;
@@ -334,7 +334,7 @@ public class MuisOpMissieSpel : MonoBehaviour
             }
             catch (Exception ex) { err = " FOUT " + ex.Message; }
             if (a[0] == "wait") yield return new WaitForSeconds(float.Parse(a[1], inv0));
-            else if (a[0] == "shot") { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, a[1] + ".png")); yield return null; yield return null; }
+            else if (a[0] == "shot") { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, a[1] + ".png"), Screen.height < 500 ? 2 : 1); yield return null; yield return null; }
             else yield return null;
             log.Add(raw + " => P=" + P.ToString("F1") + " onG=" + onG + " zone=" + (zone != null ? zone.k : "-") + " hp=" + hp + " recipe=" + recipe + " stp=" + stp + " keys=" + keys + " inv=[" + string.Join(",", inv.ToArray()) + "] pan=[" + string.Join(",", pan.ToArray()) + "] cook=" + (cook != null ? (cook.st.act + " " + cook.t.ToString("F2") + "/" + cook.T) : "-") + " chef=" + cSt + "@" + C.x.ToString("F0") + "," + C.z.ToString("F0") + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("F0") + " msg=" + (msgT > 0 ? msg : "") + err);
             File.WriteAllLines(Path.Combine(dir, "log.txt"), log.ToArray());
@@ -789,7 +789,7 @@ public class MuisOpMissieSpel : MonoBehaviour
         float s = Screen.height / 720f; var st = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(26 * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter, wordWrap = true };
         if (error != "") { Shadow(new Rect(Screen.width * 0.1f, Screen.height * 0.4f, Screen.width * 0.8f, 200 * s), error, st, new Color(1f, 0.5f, 0.4f)); return; }
         if (meta == null || meta.game == null || white == null) return;
-        var left = new GUIStyle(st) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(20 * s) }; var small = new GUIStyle(left) { fontSize = Mathf.RoundToInt(17 * s), fontStyle = FontStyle.Normal };
+        var left = new GUIStyle(st) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(20 * s), wordWrap = false, clipping = TextClipping.Overflow, padding = new RectOffset(0, 0, 0, 0) }; var small = new GUIStyle(left) { fontSize = Mathf.RoundToInt(17 * s), fontStyle = FontStyle.Normal };
         // kookmenu
         var R = Rec(); float x = 16 * s, y = 14 * s, w = 380 * s;
         if (R != null)
@@ -811,7 +811,7 @@ public class MuisOpMissieSpel : MonoBehaviour
         Shadow(new Rect(Screen.width - 420 * s, 14 * s, 400 * s, 36 * s), "Levens: " + hp + "    Sleutels: " + keys + "/" + meta.game.recipes.Length, right, Color.white);
         if (msgT > 0) Shadow(new Rect(Screen.width * 0.2f, 90 * s, Screen.width * 0.6f, 140 * s), msg, new GUIStyle(st) { fontSize = Mathf.RoundToInt(32 * s) }, Color.white);
         // kookbalk onderaan
-        if (cook != null && R != null)
+        if (cook != null && R != null && new Vector2(P.x - Stn(cook.st.at).x, P.z - Stn(cook.st.at).z).magnitude < 16f)
         {
             var S = Stn(cook.st.at); bool nearC = new Vector2(P.x - S.x, P.z - S.z).magnitude < 4.2f; float p = Mathf.Clamp01(cook.t / cook.T), bw = 420 * s, bx = (Screen.width - bw) / 2, by = Screen.height - 150 * s;
             Shadow(new Rect(Screen.width * 0.1f, by, Screen.width * 0.8f, 40 * s), cook.st.act == "wait" ? cook.st.doing : cook.st.how, st, new Color(1f, 0.92f, 0.6f));
@@ -826,7 +826,7 @@ public class MuisOpMissieSpel : MonoBehaviour
             var cur = Cur(R); bool any = false; foreach (var n in inv) if (Has(cur.need, n)) any = true;
             if (cook == null && any) { var S = Stn(cur.at); Marker(new Vector3(S.x, S.y + 2.5f, S.z), "Hier koken", mk, new Color(0.6f, 1f, 0.6f), s); }
         }
-        if (Cursor.lockState != CursorLockMode.Locked) Shadow(new Rect(Screen.width * 0.1f, Screen.height * 0.45f, Screen.width * 0.8f, 80 * s), "Klik om te spelen. WASD = lopen, muis = kijken, spatie = springen, shift = bukken.", st, Color.white);
+        if (Cursor.lockState != CursorLockMode.Locked && !testOn) Shadow(new Rect(Screen.width * 0.1f, Screen.height * 0.45f, Screen.width * 0.8f, 80 * s), "Klik om te spelen. WASD = lopen, muis = kijken, spatie = springen, shift = bukken.", st, Color.white);
     }
     static GUIStyle small2(GUIStyle b) { return new GUIStyle(b) { alignment = TextAnchor.UpperCenter }; }
     void Marker(Vector3 world, string label, GUIStyle st, Color c, float s)
