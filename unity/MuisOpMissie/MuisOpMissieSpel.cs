@@ -38,7 +38,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
     [Serializable] class NameRec { public string k; public string name; }
     [Serializable] class SpotRec { public float x; public float z; public float yaw; }
     [Serializable] class ChefRec { public float x; public float z; public SpotRec[] spots; public SpotRec[] lap; public SpotRec door; }
-    [Serializable] class GameRec { public RecipeRec[] recipes; public ItemRec[] items; public StationRec[] stations; public NameRec[] ings; public ChefRec chef; public float[] cp; public int hp; public float DH; public ArenaRec[] arenas; public FoeRec[] foes; public HeartRec[] hearts; }
+    [Serializable] class GameRec { public RecipeRec[] recipes; public ItemRec[] items; public StationRec[] stations; public NameRec[] ings; public ChefRec chef; public float[] cp; public int hp; public float DH; public ArenaRec[] arenas; public FoeRec[] foes; public HeartRec[] hearts; public IconRec[] icons; }
     [Serializable] class Meta { public GameRec game; public int v; public MatRec[] mats; public TexRec[] texs; public MeshRec[] meshes; public int[] world; public GateRec[] gates; public PrefabRec[] prefabs; public float[] cols; public LampRec[] lamps; public ZoneRec[] zones; public float[] start; public float MS; }
 
     Meta meta; byte[] data; int blob;
@@ -777,21 +777,31 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         var R = Rec(); float x = 16 * s, y = 14 * s, w = 380 * s;
         if (R != null)
         {
-            var cur = Cur(R); float h = (62 + R.steps.Length * 26 + cur.need.Length * 24) * s; Panel(new Rect(x, y, w, h), new Color(0.12f, 0.07f, 0.04f, 0.78f));
-            float ty = y + 8 * s; Shadow(new Rect(x + 12 * s, ty, w, 30 * s), "Level " + (recipe + 1) + ": kook " + R.n, left, new Color(1f, 0.86f, 0.4f)); ty += 34 * s;
+            var cur = Cur(R); int px = 46; for (int i = 0; i < R.steps.Length; i++) { px += 26; if (i >= stp) px += R.steps[i].need.Length * 24; }
+            bool anyI = false, allI = cur.need.Length > 0; foreach (var n in cur.need) { if (inv.Contains(n)) anyI = true; if (!inv.Contains(n) && !pan.Contains(n)) allI = false; }
+            bool go = cook == null && anyI; if (go) px += 30;
+            Panel(new Rect(x, y, w, (px + 10) * s), new Color(0.12f, 0.07f, 0.04f, 0.78f));
+            float ty = y + 8 * s; Icon(R.dish, x + 10 * s, ty, 28 * s); Shadow(new Rect(x + 46 * s, ty, w, 30 * s), "Level " + (recipe + 1) + ": kook " + R.n, left, new Color(1f, 0.86f, 0.4f)); ty += 36 * s;
             for (int i = 0; i < R.steps.Length; i++)
             {
-                bool done = i < stp, now = i == stp; Shadow(new Rect(x + 12 * s, ty, w, 26 * s), (done ? "[x] " : now ? "> " : "   ") + R.steps[i].label, small, done ? new Color(0.6f, 0.9f, 0.5f) : now ? Color.white : new Color(0.75f, 0.7f, 0.65f)); ty += 26 * s;
-                if (now) foreach (var n in cur.need)
+                bool done = i < stp, now = i == stp; Shadow(new Rect(x + 12 * s, ty, w, 26 * s), (done ? "[x] " : (i + 1) + ". ") + R.steps[i].label, small, done ? new Color(0.6f, 0.9f, 0.5f) : now ? Color.white : new Color(0.75f, 0.7f, 0.65f)); ty += 26 * s;
+                if (!done) foreach (var n in R.steps[i].need)
                     {
-                        bool inP = pan.Contains(n), inI = inv.Contains(n); Shadow(new Rect(x + 40 * s, ty, w, 24 * s), (inP ? "[x] " : "[ ] ") + IngName(n) + (inP ? "" : inI ? "  (bij je)" : "  (halen)"), small, inP ? new Color(0.6f, 0.9f, 0.5f) : inI ? new Color(1f, 0.9f, 0.5f) : Color.white); ty += 24 * s;
+                        bool inP = now && pan.Contains(n), inI = inv.Contains(n); Icon(n, x + 34 * s, ty + 1 * s, 20 * s);
+                        Shadow(new Rect(x + 60 * s, ty, w, 24 * s), IngName(n) + (inP ? "  (ligt klaar)" : inI ? "  (bij je)" : ""), small, inP ? new Color(0.6f, 0.9f, 0.5f) : inI ? new Color(1f, 0.9f, 0.5f) : now ? Color.white : new Color(0.75f, 0.7f, 0.65f)); ty += 24 * s;
                     }
             }
+            if (go) Shadow(new Rect(x + 12 * s, ty + 2 * s, w, 28 * s), (allI ? "Breng het naar " : "Begin alvast bij ") + Stn(cur.at).name + "!", left, new Color(1f, 0.86f, 0.4f));
         }
         else { Panel(new Rect(x, y, w, 50 * s), new Color(0.12f, 0.07f, 0.04f, 0.78f)); Shadow(new Rect(x + 12 * s, y + 8 * s, w, 30 * s), "Alle 20 gerechten zijn klaar!", left, new Color(1f, 0.86f, 0.4f)); }
-        // levens en sleutels
+        // levens (hartjes) en sleutels
         var right = new GUIStyle(st) { alignment = TextAnchor.UpperRight };
-        Shadow(new Rect(Screen.width - 420 * s, 14 * s, 400 * s, 36 * s), "Levens: " + hp + "    Sleutels: " + keys + "/" + meta.game.recipes.Length, right, Color.white);
+        if (icons.ContainsKey("hart"))
+        {
+            for (int i = 0; i < 5; i++) Icon(i < hp ? "hart" : "hartleeg", Screen.width - (16 + (5 - i) * 38) * s, 14 * s, 34 * s);
+            Icon("sleutel", Screen.width - 130 * s, 56 * s, 34 * s); Shadow(new Rect(Screen.width - 96 * s, 56 * s, 80 * s, 36 * s), keys + "/" + meta.game.recipes.Length, right, Color.white);
+        }
+        else Shadow(new Rect(Screen.width - 420 * s, 14 * s, 400 * s, 36 * s), "Levens: " + hp + "    Sleutels: " + keys + "/" + meta.game.recipes.Length, right, Color.white);
         if (msgT > 0) Shadow(new Rect(Screen.width * 0.2f, 90 * s, Screen.width * 0.6f, 140 * s), msg, new GUIStyle(st) { fontSize = Mathf.RoundToInt(32 * s) }, Color.white);
         // kookbalk onderaan
         if (cook != null && R != null && new Vector2(P.x - Stn(cook.st.at).x, P.z - Stn(cook.st.at).z).magnitude < 16f)
@@ -812,7 +822,8 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         FightGUI(s, st);
         if (Cursor.lockState != CursorLockMode.Locked && !testOn) Shadow(new Rect(Screen.width * 0.1f, Screen.height * 0.45f, Screen.width * 0.8f, 80 * s), "Klik om te spelen. WASD = lopen, muis = kijken, spatie = springen, shift = bukken.", st, Color.white);
     }
-    readonly List<Rect> placed = new List<Rect>();
+    readonly List<Rect> placed = new List<Rect>(); readonly Dictionary<string, Texture2D> icons = new Dictionary<string, Texture2D>();
+    void Icon(string k, float x, float y, float sz) { Texture2D t; if (!icons.TryGetValue(k, out t) && !icons.TryGetValue("brood", out t)) return; GUI.DrawTexture(new Rect(x, y, sz, sz), t); }
     static GUIStyle small2(GUIStyle b) { return new GUIStyle(b) { alignment = TextAnchor.UpperCenter }; }
     void Marker(Vector3 world, string label, GUIStyle st, Color c, float s)
     {

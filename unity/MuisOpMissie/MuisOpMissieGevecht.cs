@@ -9,6 +9,7 @@ public partial class MuisOpMissieSpel
 {
     [Serializable] class ArenaRec { public string id; public float cx; public float cz; public float hw; public float hd; public float[] chef; public float[] f; public float[] l; public float ang; public int zbase; public int waves; public int req; public string reward; public int seed; public bool perLevel; public int[] bars; public float[] cols; }
     [Serializable] class FoeRec { public string type; public float x; public float z; public float y; public float r; public float h; }
+    [Serializable] class IconRec { public string k; public int t; }
     [Serializable] class HeartRec { public float x; public float y; public float z; }
 
     class QE { public float t; public string k; public float r; }
@@ -63,6 +64,7 @@ public partial class MuisOpMissieSpel
             {
                 var t = BuildPrefab("heart", null); if (t == null) break; t.SetParent(transform, false); t.position = new Vector3(d.x, d.y + 1f, d.z); hearts.Add(new Heart { d = d, g = t });
             }
+        if (g.icons != null) foreach (var ic in g.icons) { var tx = TexOf(ic.t); tx.filterMode = FilterMode.Point; icons[ic.k] = tx; }
         // platte vormen voor de waarschuwingen: een ring en een strook
         const int n = 48; var rv = new Vector3[n * 2]; var rt = new int[n * 6];
         for (int i = 0; i < n; i++)
