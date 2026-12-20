@@ -493,6 +493,7 @@ public partial class MuisOpMissieSpel
         if (a[0] == "wave") { if (arena != null) { ClearAtk(); arena.wave = int.Parse(a[1]); StartWave(arena, false); } return true; }
         if (a[0] == "endwave") { if (arena != null) { ClearAtk(); arena.q.Clear(); arena.brk = 9f; } return true; }
         if (a[0] == "lastwave") { if (arena != null) { ClearAtk(); arena.q.Clear(); arena.wave = arena.waves - 1; arena.brk = 9f; } return true; }
+        if (a[0] == "foe") { var e = foes[int.Parse(a[1])]; P = e.p + new Vector3(0, a.Length > 2 ? float.Parse(a[2], ic) : 0f, a.Length > 3 ? float.Parse(a[3], ic) : 0f); V = Vector3.zero; yaw = Mathf.PI; return true; }
         if (a[0] == "look") { yaw = Mathf.Atan2(float.Parse(a[1], ic) - P.x, float.Parse(a[2], ic) - P.z); if (a.Length > 3) pitch = float.Parse(a[3], ic); return true; }
         return false;
     }
