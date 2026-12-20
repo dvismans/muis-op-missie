@@ -1,4 +1,5 @@
-// Muis op Missie in Unity, stap 2: de hele kaart uit de browserversie, Pino, ingrediënten, zelf koken, sleutels en deuren, chef Bert.
+// Muis op Missie in Unity, stap 3: de hele kaart uit de browserversie, Pino, ingrediënten, zelf koken, sleutels en deuren, chef Bert,
+// hartjes, eetvijanden en gevechten (die staan in MuisOpMissieGevecht.cs).
 // De kaart zit in Resources/kaart.bytes (alle kamers, modellen, texturen en botsdozen). Alles wordt geladen zodra je op Play drukt.
 // Besturing: WASD lopen, muis kijken, spatie springen, shift bukken, klik om de muis te vangen, Esc om hem los te laten.
 using System;
@@ -12,7 +13,7 @@ using UnityEngine.Rendering;
 using UnityEngine.InputSystem;
 #endif
 
-public class MuisOpMissieSpel : MonoBehaviour
+public partial class MuisOpMissieSpel : MonoBehaviour
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -32,12 +33,12 @@ public class MuisOpMissieSpel : MonoBehaviour
     [Serializable] class ZoneRec { public string k; public string name; public float[] r; public float h; public string fog; public string hemi; public bool open; }
     [Serializable] class StepRec { public string at; public string[] need; public float T; public string label; public string doing; public string act; public string how; }
     [Serializable] class RecipeRec { public string n; public string dish; public StepRec[] steps; }
-    [Serializable] class ItemRec { public string n; public int r; public float x; public float y; public float z; public float sc; public float rad; public float ht; }
+    [Serializable] class ItemRec { public string n; public int r; public float x; public float y; public float z; public float sc; public float rad; public float ht; public string arena; }
     [Serializable] class StationRec { public string k; public float x; public float y; public float z; public bool floor; public string name; }
     [Serializable] class NameRec { public string k; public string name; }
     [Serializable] class SpotRec { public float x; public float z; public float yaw; }
     [Serializable] class ChefRec { public float x; public float z; public SpotRec[] spots; public SpotRec[] lap; public SpotRec door; }
-    [Serializable] class GameRec { public RecipeRec[] recipes; public ItemRec[] items; public StationRec[] stations; public NameRec[] ings; public ChefRec chef; public float[] cp; public int hp; public float DH; }
+    [Serializable] class GameRec { public RecipeRec[] recipes; public ItemRec[] items; public StationRec[] stations; public NameRec[] ings; public ChefRec chef; public float[] cp; public int hp; public float DH; public ArenaRec[] arenas; public FoeRec[] foes; public HeartRec[] hearts; }
     [Serializable] class Meta { public GameRec game; public int v; public MatRec[] mats; public TexRec[] texs; public MeshRec[] meshes; public int[] world; public GateRec[] gates; public PrefabRec[] prefabs; public float[] cols; public LampRec[] lamps; public ZoneRec[] zones; public float[] start; public float MS; }
 
     Meta meta; byte[] data; int blob;
@@ -57,7 +58,7 @@ public class MuisOpMissieSpel : MonoBehaviour
     ZoneRec zone; Color fogCol, hemiCol; string msg = ""; float msgT = 0f;
 
     // spel: ingrediënten, koken, sleutels, deuren
-    class ItemRt { public ItemRec d; public Transform t; public bool got; }
+    class ItemRt { public ItemRec d; public Transform t; public bool got; public bool avail = true; }
     class GateRt { public GateRec d; public Transform g; public bool open; public float y; public float told = -99f; public int ci = -1; }
     class Small { public Transform t; public float h; public float y0; public string n; }
     class Fly { public Small m; public float t; public Vector3 from, to; }
@@ -217,6 +218,7 @@ public class MuisOpMissieSpel : MonoBehaviour
         // Pino
         P = new Vector3(meta.start[0], meta.start[1], meta.start[2]); V = Vector3.zero;
         mj = new Dictionary<string, Transform>(); mouse = BuildPrefab("mouse", mj); if (mouse != null) { mouse.SetParent(transform, false); foreach (var t in mouse.GetComponentsInChildren<Transform>(true)) rest[t] = t.localRotation; if (mj.ContainsKey("b")) bRest = mj["b"].localPosition; }
+        LoadFight();
         Say("Level 1: kook " + meta.game.recipes[0].n + "!", 3.5f);
     }
 
@@ -331,12 +333,13 @@ public class MuisOpMissieSpel : MonoBehaviour
                 else if (a[0] == "jump") { testJump = true; }
                 else if (a[0] == "chef") { C = new Vector3(float.Parse(a[1], inv0), 0, float.Parse(a[2], inv0)); if (a.Length > 3) cSt = a[3]; cLost = 0; cCool = 0; cLx = P.x; cLz = P.z; }
                 else if (a[0] == "hp") { hp = int.Parse(a[1]); hurtT = 0; }
+                else TestFight(a);
             }
             catch (Exception ex) { err = " FOUT " + ex.Message; }
             if (a[0] == "wait") yield return new WaitForSeconds(float.Parse(a[1], inv0));
             else if (a[0] == "shot") { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, a[1] + ".png"), Screen.height < 500 ? 2 : 1); yield return null; yield return null; }
             else yield return null;
-            log.Add(raw + " => P=" + P.ToString("F1") + " onG=" + onG + " zone=" + (zone != null ? zone.k : "-") + " hp=" + hp + " recipe=" + recipe + " stp=" + stp + " keys=" + keys + " inv=[" + string.Join(",", inv.ToArray()) + "] pan=[" + string.Join(",", pan.ToArray()) + "] cook=" + (cook != null ? (cook.st.act + " " + cook.t.ToString("F2") + "/" + cook.T) : "-") + " chef=" + cSt + "@" + C.x.ToString("F0") + "," + C.z.ToString("F0") + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("F0") + " msg=" + (msgT > 0 ? msg : "") + err);
+            log.Add(raw + " => P=" + P.ToString("F1") + " onG=" + onG + " zone=" + (zone != null ? zone.k : "-") + " hp=" + hp + " recipe=" + recipe + " stp=" + stp + " keys=" + keys + " inv=[" + string.Join(",", inv.ToArray()) + "] pan=[" + string.Join(",", pan.ToArray()) + "] cook=" + (cook != null ? (cook.st.act + " " + cook.t.ToString("F2") + "/" + cook.T) : "-") + " chef=" + cSt + "@" + C.x.ToString("F0") + "," + C.z.ToString("F0") + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("F0") + FightLog() + " msg=" + (msgT > 0 ? msg.Replace("\n", " / ") : "") + err);
             File.WriteAllLines(Path.Combine(dir, "log.txt"), log.ToArray());
         }
         testOn = false; log.Add("KLAAR"); File.WriteAllLines(Path.Combine(dir, "log.txt"), log.ToArray());
@@ -346,38 +349,7 @@ public class MuisOpMissieSpel : MonoBehaviour
     // ---------- natuurkunde (zelfde regels als de browserversie) ----------
     bool Overl(Vector3 e, ref Box c, float r, float h) { return !c.off && e.x + r > c.x0 && e.x - r < c.x1 && e.z + r > c.z0 && e.z - r < c.z1 && e.y + h > c.y0 && e.y < c.y1; }
     bool FreeAt(Vector3 e, float r, float h) { for (int i = 0; i < cols.Length; i++) if (Overl(e, ref cols[i], r - 0.01f, h)) return false; return true; }
-    void MovePlayer(float dt)
-    {
-        const float r = 0.26f; float h = duck ? 0.6f : 1.05f; float py = P.y;
-        P.x += V.x * dt;
-        for (int i = 0; i < cols.Length; i++) if (Overl(P, ref cols[i], r, h))
-        {
-            float top = cols[i].y1;
-            if (onG && top - P.y <= 0.6f && top - P.y > 0 && FreeAt(new Vector3(P.x, top, P.z), r, h)) { P.y = top; continue; }
-            if (V.x > 0) P.x = cols[i].x0 - r - 1e-4f; else if (V.x < 0) P.x = cols[i].x1 + r + 1e-4f;
-        }
-        P.z += V.z * dt;
-        for (int i = 0; i < cols.Length; i++) if (Overl(P, ref cols[i], r, h))
-        {
-            float top = cols[i].y1;
-            if (onG && top - P.y <= 0.6f && top - P.y > 0 && FreeAt(new Vector3(P.x, top, P.z), r, h)) { P.y = top; continue; }
-            if (V.z > 0) P.z = cols[i].z0 - r - 1e-4f; else if (V.z < 0) P.z = cols[i].z1 + r + 1e-4f;
-        }
-        V.y -= 32f * dt; if (V.y < -30f) V.y = -30f;
-        P.y += V.y * dt; onG = false;
-        for (int i = 0; i < cols.Length; i++) if (Overl(P, ref cols[i], r, h))
-        {
-            if (V.y <= 0 && py >= cols[i].y1 - 0.05f - Mathf.Max(0, -V.y * dt)) { P.y = cols[i].y1; V.y = 0; onG = true; }
-            else if (V.y > 0 && py + h <= cols[i].y0 + 0.05f + V.y * dt) { P.y = cols[i].y0 - h; V.y = 0; }
-        }
-        if (P.y <= 0) { P.y = 0; if (V.y < 0) V.y = 0; onG = true; }
-        for (int i = 0; i < cols.Length; i++) if (Overl(P, ref cols[i], r, h))
-        {
-            float px = Mathf.Min(P.x + r - cols[i].x0, cols[i].x1 - (P.x - r)), pz = Mathf.Min(P.z + r - cols[i].z0, cols[i].z1 - (P.z - r)), pu = cols[i].y1 - P.y;
-            if (pu < px && pu < pz && pu < 1.2f) { P.y = cols[i].y1; V.y = Mathf.Max(0, V.y); onG = true; }
-            else if (px < pz) P.x += (P.x < (cols[i].x0 + cols[i].x1) / 2 ? -px : px) * 1.001f; else P.z += (P.z < (cols[i].z0 + cols[i].z1) / 2 ? -pz : pz) * 1.001f;
-        }
-    }
+    void MovePlayer(float dt) { MoveEnt(ref P, ref V, ref onG, 0.26f, duck ? 0.6f : 1.05f, dt, true); }
     // deel van de lijn a->b dat vrij is (1 = helemaal vrij), alleen voor dozen die de camera mogen tegenhouden
     float SegBlocked(Vector3 a, Vector3 b, bool camOnly = true)
     {
@@ -408,7 +380,7 @@ public class MuisOpMissieSpel : MonoBehaviour
         if (ClickDown()) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         if (EscDown()) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         if (Cursor.lockState == CursorLockMode.Locked && !testOn) { var lk = LookIn(); yaw += lk.x * 0.0028f; pitch = Mathf.Clamp(pitch - lk.y * 0.0028f, -1.25f, 1.4f); }
-        gameT += dt; UpdatePlayer(dt); UpdateGame(dt); UpdateChef(dt); UpdateCamera(dt); UpdateWorld(dt);
+        gameT += dt; UpdatePlayer(dt); UpdateGame(dt); UpdateFight(dt); UpdateChef(dt); UpdateCamera(dt); UpdateWorld(dt);
         if (msgT > 0) msgT -= dt;
     }
 
@@ -506,10 +478,10 @@ public class MuisOpMissieSpel : MonoBehaviour
     bool InHub() { return zone != null && zone.k == "hub"; }
 
     // klein model van een ingrediënt of gerecht, op maat gemaakt
-    Small MakeSmall(string prefab, float size)
+    Small MakeSmall(string prefab, float size, bool flat = false)
     {
         var t = BuildPrefab(prefab, null); if (t == null) { var g = GameObject.CreatePrimitive(PrimitiveType.Sphere); var c = g.GetComponent<Collider>(); if (c != null) Destroy(c); t = g.transform; }
-        t.SetParent(transform, false); t.position = Vector3.zero; t.rotation = Quaternion.identity;
+        t.SetParent(transform, false); t.position = Vector3.zero; t.rotation = flat ? Quaternion.Euler(90f, 0, 0) : Quaternion.identity;
         var rs = t.GetComponentsInChildren<Renderer>(); var sm = new Small { t = t, h = size, y0 = 0, n = prefab };
         if (rs.Length > 0)
         {
@@ -522,8 +494,9 @@ public class MuisOpMissieSpel : MonoBehaviour
 
     void Hurt(Vector3 from)
     {
-        if (hurtT > 0) return; hp--; hurtT = 1.4f;
+        if (hurtT > 0 || god) return; hp--; hurtT = 1.4f; V.y = 6f;
         var d = new Vector3(P.x - from.x, 0, P.z - from.z); if (d.sqrMagnitude < 1e-4f) d = Vector3.forward; d.Normalize(); V.x = d.x * 9f; V.z = d.z * 9f; kb = 0.25f;
+        if (hp <= 0 && arena != null) { hp = meta.game.hp > 0 ? meta.game.hp : 5; held = false; ArenaDie(); return; }
         if (hp <= 0) { hp = meta.game.hp > 0 ? meta.game.hp : 5; LoseAll(); P = CP; V = Vector3.zero; held = false; Say("Oei! Je begint weer bij het begin van de keuken.", 3f); }
     }
     void LoseAll()
@@ -550,7 +523,7 @@ public class MuisOpMissieSpel : MonoBehaviour
         // ingrediënten van dit level
         foreach (var it in items)
         {
-            bool show = it.d.r == recipe && !it.got; if (it.t.gameObject.activeSelf != show) it.t.gameObject.SetActive(show); if (!show) continue;
+            bool show = it.d.r == recipe && !it.got && it.avail; if (it.t.gameObject.activeSelf != show) it.t.gameObject.SetActive(show); if (!show) continue;
             it.t.Rotate(0, dt * 92f, 0, Space.World); it.t.position = new Vector3(it.d.x, it.d.y + 0.1f + Mathf.Sin(gameT * 3f + it.d.x) * 0.12f, it.d.z);
             if (Mathf.Abs(P.x - it.d.x) < it.d.rad && Mathf.Abs(P.z - it.d.z) < it.d.rad && P.y > it.d.y - 0.8f && P.y < it.d.y + it.d.ht)
             {
@@ -605,7 +578,7 @@ public class MuisOpMissieSpel : MonoBehaviour
         if (stepShowK != wantK)
         {
             Kill(stepShow); stepShow = null; stepShowK = wantK;
-            if (wantK != "") { stepShow = MakeSmall("ing_" + R.steps[0].need[0], 1.5f); stepShow.t.position = S.floor ? new Vector3(S.x + 1.8f, 1.2f, S.z) : new Vector3(S.x, S.y + (pn ? 0.62f : 0.1f) + stepShow.y0, S.z); }
+            if (wantK != "") { stepShow = MakeSmall("ing_" + R.steps[0].need[0], 1.5f, R.steps[0].need[0] == "brood" && !pn && !S.floor); stepShow.t.position = S.floor ? new Vector3(S.x + 1.8f, 1.2f, S.z) : new Vector3(S.x, S.y + (pn ? 0.62f : 0.1f) + stepShow.y0, S.z); }
         }
         if (cook != null)
         {
@@ -736,8 +709,8 @@ public class MuisOpMissieSpel : MonoBehaviour
     void UpdateChef(float dt)
     {
         if (chef == null) return;
-        ChefAI(dt);
-        bool vis = InHub() && cSt != "away"; if (chef.gameObject.activeSelf != vis) chef.gameObject.SetActive(vis); if (!vis && ring.activeSelf) ring.SetActive(false);
+        if (arena != null) ChefFight(dt); else ChefAI(dt);
+        bool vis = arena != null || (InHub() && cSt != "away"); if (chef.gameObject.activeSelf != vis) chef.gameObject.SetActive(vis); if (!vis && ring.activeSelf) ring.SetActive(false);
         chef.position = new Vector3(C.x, 0, C.z); chef.rotation = Quaternion.Euler(0, cYaw + 180f, 0);
         // houding (zoals in de browserversie), met een zachte overgang tussen houdingen
         foreach (var k in CHJ) cWant[k] = Vector3.zero; cBodyWant = 6.4f; float t = gameT, brow = 0f;
@@ -752,6 +725,15 @@ public class MuisOpMissieSpel : MonoBehaviour
             CSet("body", L); cBodyWant = 6.4f - 0.3f * e; CSet("legL", -0.45f * e); CSet("knL", 0.4f * e); CSet("legR", 0.3f * e);
             CSet("armR", -(1.3f - 0.25f * low) * e - L - 0.2f * (1 - e), 0, 0.1f * e); CSet("elR", -0.6f * (1 - e) - 0.05f); CSet("armL", 0.5f * e - 0.3f, 0, -0.35f * e); CSet("elL", -0.5f); CSet("head", -0.25f * e);
         }
+        else if (cMode == "angry")
+        {   // boos: hij haalt ver uit en gooit met zijn hele lijf
+            float thr = arena != null ? arena.thr : 0f, w = cWind, p = thr > 0 ? 1 - thr : -1f, whip = p >= 0 ? Mathf.Sin(Mathf.Min(1, p / 0.55f) * Mathf.PI / 2) : 0f, rec = p >= 0 ? Mathf.Max(0, (p - 0.55f) / 0.45f) : 0f; brow = 0.45f;
+            float twist = Mathf.Sin(t * 2) * 0.05f, lean = 0f, arm = -0.5f + Mathf.Sin(t * 4 + 1) * 0.1f, el = -0.8f, aLx = -0.5f + Mathf.Sin(t * 4) * 0.1f, aLz = 0f, lL = 0f, kL = 0f, lR = 0f, aRz = 0f;
+            if (p >= 0) { twist = Mathf.Lerp(-0.7f + whip * 1.3f, 0, rec); lean = Mathf.Lerp(-0.22f + whip * 0.55f, 0, rec); arm = Mathf.Lerp(-3.7f + whip * 2.6f, -0.5f, rec); el = Mathf.Lerp(0.5f * (1 - whip), -0.8f, rec); lL = Mathf.Lerp(-0.55f * whip, 0, rec); kL = Mathf.Lerp(0.4f * whip, 0, rec); lR = Mathf.Lerp(0.35f * whip, 0, rec); cBodyWant = 6.4f - whip * 0.35f * (1 - rec); aLx = Mathf.Lerp(-1.2f + whip * 1.6f, -0.5f, rec); aRz = Mathf.Lerp(-1.05f, -0.25f, whip) * (1 - rec); }
+            else if (w > 0) { float e = w * w * (3 - 2 * w); twist = -0.7f * e; lean = -0.22f * e; arm = -0.5f - 3.2f * e; el = -0.5f + e; aLx = -0.5f - 0.7f * e; aLz = -0.3f * e; lR = 0.25f * e; cBodyWant = 6.4f + 0.15f * e; aRz = -1.05f * w; }
+            else cBodyWant = 6.4f + Mathf.Abs(Mathf.Sin(t * 3)) * 0.08f;
+            CSet("armL", aLx, 0, aLz); CSet("elL", -0.8f); CSet("armR", arm, 0, aRz); CSet("elR", el); CSet("body", lean, twist); CSet("head", 0.08f - lean * 0.5f); CSet("legL", lL); CSet("knL", kL); CSet("legR", lR);
+        }
         else if (cMode == "walk")
         {
             float ph = cPh * 4.5f, sn = Mathf.Sin(ph), cs = Mathf.Cos(ph), a = sn * 0.5f;
@@ -765,11 +747,11 @@ public class MuisOpMissieSpel : MonoBehaviour
             CSet("body", 0, Mathf.Sin(t * 0.7f) * 0.15f, Mathf.Sin(t * 0.9f) * 0.02f); CSet("head", 0.35f + Mathf.Sin(t * 1.3f) * 0.05f, Mathf.Sin(t * 0.5f) * 0.12f); cBodyWant = 6.4f + Mathf.Sin(t * 1.7f) * 0.05f;
             CSet("legL", Mathf.Sin(t * 0.7f) * 0.03f); CSet("legR", -Mathf.Sin(t * 0.7f) * 0.03f);
         }
-        float bl = (cMode == "stomp" || cMode == "grab") ? 0.55f : 0.2f; bl = 1 - Mathf.Pow(1 - bl, dt * 60f);
+        float bl = (cMode == "stomp" || cMode == "grab" || cMode == "angry") ? 0.55f : 0.2f; bl = 1 - Mathf.Pow(1 - bl, dt * 60f);
         foreach (var k in CHJ) { cPose[k] = Vector3.Lerp(cPose[k], cWant[k], bl); RotJ(cj, k, cPose[k].x, cPose[k].y, cPose[k].z); }
         cBodyY = Mathf.Lerp(cBodyY, cBodyWant, bl); Transform bt; if (cj.TryGetValue("body", out bt)) bt.localPosition = cBodyRest + new Vector3(0, cBodyY - 6.4f, 0);
         RotJ(cj, "brows0", 0, 0, -brow); RotJ(cj, "brows1", 0, 0, brow);
-        bool grip = cSt == "grab" && cHit; Transform fo, fg; if (cj.TryGetValue("fingO1", out fo) && cj.TryGetValue("fingG1", out fg)) { if (fg.gameObject.activeSelf != grip) fg.gameObject.SetActive(grip); if (fo.gameObject.activeSelf == grip) fo.gameObject.SetActive(!grip); }
+        bool grip = (cSt == "grab" && cHit) || holdOn; Transform fo, fg; if (cj.TryGetValue("fingO1", out fo) && cj.TryGetValue("fingG1", out fg)) { if (fg.gameObject.activeSelf != grip) fg.gameObject.SetActive(grip); if (fo.gameObject.activeSelf == grip) fo.gameObject.SetActive(!grip); }
         // alleen zijn neergezette schoenen houden je tegen: je kunt tussen zijn benen en onder een opgetilde voet door
         string[] kn = { "knL", "knR" };
         for (int i = 0; i < 2; i++)
@@ -789,6 +771,7 @@ public class MuisOpMissieSpel : MonoBehaviour
         float s = Screen.height / 720f; var st = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(26 * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter, wordWrap = true };
         if (error != "") { Shadow(new Rect(Screen.width * 0.1f, Screen.height * 0.4f, Screen.width * 0.8f, 200 * s), error, st, new Color(1f, 0.5f, 0.4f)); return; }
         if (meta == null || meta.game == null || white == null) return;
+        placed.Clear();
         var left = new GUIStyle(st) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(20 * s), wordWrap = false, clipping = TextClipping.Overflow, padding = new RectOffset(0, 0, 0, 0) }; var small = new GUIStyle(left) { fontSize = Mathf.RoundToInt(17 * s), fontStyle = FontStyle.Normal };
         // kookmenu
         var R = Rec(); float x = 16 * s, y = 14 * s, w = 380 * s;
@@ -816,18 +799,20 @@ public class MuisOpMissieSpel : MonoBehaviour
             var S = Stn(cook.st.at); bool nearC = new Vector2(P.x - S.x, P.z - S.z).magnitude < 4.2f; float p = Mathf.Clamp01(cook.t / cook.T), bw = 420 * s, bx = (Screen.width - bw) / 2, by = Screen.height - 150 * s;
             Shadow(new Rect(Screen.width * 0.1f, by, Screen.width * 0.8f, 40 * s), cook.st.act == "wait" ? cook.st.doing : cook.st.how, st, new Color(1f, 0.92f, 0.6f));
             Panel(new Rect(bx - 3, by + 44 * s - 3, bw + 6, 18 * s + 6), Color.black); Panel(new Rect(bx, by + 44 * s, bw, 18 * s), new Color(0.16f, 0.1f, 0.05f)); Panel(new Rect(bx, by + 44 * s, bw * p, 18 * s), new Color(1f, 0.55f, 0.15f));
-            Shadow(new Rect(Screen.width * 0.1f, by + 68 * s, Screen.width * 0.8f, 34 * s), cook.st.act == "wait" ? "Even wachten!" : nearC ? "Goed zo, ga door!" : "Kom terug naar " + S.name + "!", small2(small), Color.white);
+            Shadow(new Rect(Screen.width * 0.1f, by + 68 * s, Screen.width * 0.8f, 34 * s), cook.st.act == "wait" ? "Even wachten!" : nearC ? (cook.t > 0 ? "Goed zo, ga door!" : "") : "Kom terug naar " + S.name + "!", small2(small), Color.white);
         }
         // wegwijzers naar de ingrediënten van dit level en naar de kookplek
         var mk = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         if (R != null)
         {
-            foreach (var it in items) if (it.d.r == recipe && !it.got) Marker(new Vector3(it.d.x, it.d.y + 1 + it.d.sc * 0.9f, it.d.z), IngName(it.d.n), mk, new Color(1f, 0.9f, 0.4f), s);
+            foreach (var it in items) if (it.d.r == recipe && !it.got && it.avail) Marker(new Vector3(it.d.x, it.d.y + 1 + it.d.sc * 0.9f, it.d.z), IngName(it.d.n), mk, new Color(1f, 0.9f, 0.4f), s);
             var cur = Cur(R); bool any = false; foreach (var n in inv) if (Has(cur.need, n)) any = true;
             if (cook == null && any) { var S = Stn(cur.at); Marker(new Vector3(S.x, S.y + 2.5f, S.z), "Hier koken", mk, new Color(0.6f, 1f, 0.6f), s); }
         }
+        FightGUI(s, st);
         if (Cursor.lockState != CursorLockMode.Locked && !testOn) Shadow(new Rect(Screen.width * 0.1f, Screen.height * 0.45f, Screen.width * 0.8f, 80 * s), "Klik om te spelen. WASD = lopen, muis = kijken, spatie = springen, shift = bukken.", st, Color.white);
     }
+    readonly List<Rect> placed = new List<Rect>();
     static GUIStyle small2(GUIStyle b) { return new GUIStyle(b) { alignment = TextAnchor.UpperCenter }; }
     void Marker(Vector3 world, string label, GUIStyle st, Color c, float s)
     {
@@ -836,7 +821,10 @@ public class MuisOpMissieSpel : MonoBehaviour
         bool off = behind || sx < m || sx > W - m || sy < m + 40 * s || sy > H - m;
         if (off) { float cx = W / 2, cy = H / 2, dx = sx - cx, dy = sy - cy; if (behind && Mathf.Abs(dy) < 1) dy = 1; float k = Mathf.Min((W / 2 - m) / Mathf.Max(1e-3f, Mathf.Abs(dx)), (H / 2 - m - 20 * s) / Mathf.Max(1e-3f, Mathf.Abs(dy))); sx = cx + dx * Mathf.Min(1, k); sy = cy + dy * Mathf.Min(1, k); }
         float dist = new Vector2(P.x - world.x, P.z - world.z).magnitude; if (dist < 3f) return;
-        Shadow(new Rect(sx - 110 * s, sy - 22 * s, 220 * s, 44 * s), (off ? "> " : "") + label + "\n" + Mathf.RoundToInt(dist / 3f) + " m", st, c);
+        var mr = new Rect(sx - 110 * s, sy - 22 * s, 220 * s, 44 * s);
+        for (int n = 0; n < 8; n++) { bool hit = false; foreach (var q in placed) if (q.Overlaps(mr)) hit = true; if (!hit) break; mr.y += 46 * s; }   // wegwijzers nooit over elkaar
+        placed.Add(mr);
+        Shadow(mr, (off ? "> " : "") + label + "\n" + Mathf.RoundToInt(dist / 3f) + " m", st, c);
     }
     void Shadow(Rect r, string t, GUIStyle st, Color c)
     {
