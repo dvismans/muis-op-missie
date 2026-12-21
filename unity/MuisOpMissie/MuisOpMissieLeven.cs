@@ -87,4 +87,27 @@ public partial class MuisOpMissieSpel
             tt.rotation = Quaternion.Euler(on ? Mathf.Sin(gameT * 8f) * 3f : 0, komA, 0);
         }
     }
+    // ---------- beginscherm: de titel boven de keuken, klik om te beginnen ----------
+    bool titleOn = true; float titleT = 0f;
+    bool TitleUpdate(float dt)
+    {
+        if (!titleOn || testOn) { titleOn = false; return false; }
+        titleT += dt; float a = 2.3f + Mathf.Sin(titleT * 0.12f) * 0.5f; cam.transform.position = new Vector3(12f + Mathf.Cos(a) * 30f, 13f + Mathf.Sin(titleT * 0.2f) * 1.5f, 4f + Mathf.Sin(a) * 26f); cam.transform.LookAt(new Vector3(30f, 7f, -2f));
+        UpdateLife(dt); UpdateWorld(dt); UpdateLook(dt);
+        if (titleT > 0.4f && (ClickDown() || JumpDown())) { titleOn = false; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; Say("Red Lotte uit de kelder! Kook gerechten, elk gerecht geeft een sleutel.", 4.5f); }
+        return true;
+    }
+    bool TitleGUI(float s)
+    {
+        if (!titleOn || testOn) return false; float w = Screen.width, h = Screen.height;
+        Panel(new Rect(0, 0, w, h * 0.34f), new Color(0, 0, 0, 0.35f)); Panel(new Rect(0, h * 0.8f, w, h * 0.2f), new Color(0, 0, 0, 0.35f));
+        var big = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(92 * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter }; var mid = new GUIStyle(big) { fontSize = Mathf.RoundToInt(30 * s) };
+        float bob = Mathf.Sin(titleT * 2f) * 6f * s; var r = new Rect(0, h * 0.05f + bob, w, 130 * s);
+        var o = GUI.color; GUI.color = new Color(0.25f, 0.1f, 0.02f); for (int dx = -4; dx <= 4; dx += 4) for (int dy = -4; dy <= 6; dy += 5) GUI.Label(new Rect(r.x + dx * s, r.y + dy * s, r.width, r.height), "Muis op Missie", big);
+        GUI.color = new Color(1f, 0.82f, 0.25f); GUI.Label(r, "Muis op Missie", big); GUI.color = o;
+        Shadow(new Rect(0, h * 0.05f + 128 * s, w, 44 * s), "Red je vriendin Lotte uit het restaurant van chef Bert", mid, Color.white);
+        if (Mathf.Sin(titleT * 4f) > -0.5f) Shadow(new Rect(0, h * 0.84f, w, 44 * s), "Klik of druk op spatie om te beginnen", mid, new Color(1f, 0.92f, 0.6f));
+        Shadow(new Rect(0, h * 0.84f + 44 * s, w, 34 * s), "WASD = lopen   muis = kijken   spatie = springen   shift = bukken", new GUIStyle(mid) { fontSize = Mathf.RoundToInt(20 * s) }, Color.white);
+        return true;
+    }
 }

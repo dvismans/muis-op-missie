@@ -385,6 +385,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
     {
         if (meta == null || cols == null) return;
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
+        if (TitleUpdate(dt)) return;
         if (ClickDown()) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         if (EscDown()) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         if (Cursor.lockState == CursorLockMode.Locked && !testOn) { var lk = LookIn(); yaw += lk.x * 0.0028f; pitch = Mathf.Clamp(pitch - lk.y * 0.0028f, -1.25f, 1.4f); }
@@ -793,6 +794,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         float s = Screen.height / 720f; var st = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(26 * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter, wordWrap = true };
         if (error != "") { Shadow(new Rect(Screen.width * 0.1f, Screen.height * 0.4f, Screen.width * 0.8f, 200 * s), error, st, new Color(1f, 0.5f, 0.4f)); return; }
         if (meta == null || meta.game == null || white == null) return;
+        if (TitleGUI(s)) return;
         placed.Clear();
         var left = new GUIStyle(st) { alignment = TextAnchor.UpperLeft, fontSize = Mathf.RoundToInt(20 * s), wordWrap = false, clipping = TextClipping.Overflow, padding = new RectOffset(0, 0, 0, 0) }; var small = new GUIStyle(left) { fontSize = Mathf.RoundToInt(17 * s), fontStyle = FontStyle.Normal };
         // kookmenu
