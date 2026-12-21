@@ -240,8 +240,15 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col); if (m.HasProperty("_Color")) m.SetColor("_Color", col);
         if (tex != null) { if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex); if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex); }
         float smooth = r.t == "P" ? Mathf.Clamp(Mathf.Sqrt(r.sh / 260f), 0.15f, 0.85f) : 0.08f;
+        float metal = 0f;
+        if (r.t == "P")
+        {   // glanzende dingen: grijs en glanzend = metaal (pannen, kraan, messen), de rest = gelakt of glas
+            float mx = Mathf.Max(r.c[0], Mathf.Max(r.c[1], r.c[2])), mn = Mathf.Min(r.c[0], Mathf.Min(r.c[1], r.c[2])), sat = mx > 0 ? (mx - mn) / mx : 0f;
+            smooth = Mathf.Clamp(Mathf.Sqrt(r.sh / 150f), 0.3f, 0.92f);
+            if (r.sh >= 70f && sat < 0.18f && mx <= 0.86f && r.map < 0 && !r.tr) { metal = mx > 0.45f ? 0.9f : 0.65f; smooth = mx > 0.45f ? 0.8f : 0.62f; }
+        }
         if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth); if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smooth);
-        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
         if (!unlit && (r.e[0] + r.e[1] + r.e[2]) > 0.001f && m.HasProperty("_EmissionColor")) { m.SetColor("_EmissionColor", Lin(Mathf.Min(1, r.e[0]), Mathf.Min(1, r.e[1]), Mathf.Min(1, r.e[2]))); m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; }
         // kant: 0 = voorkant, 1 = achterkant, 2 = dubbelzijdig
         float cull = r.side == 2 ? 0f : r.side == 1 ? 1f : 2f; if (m.HasProperty("_Cull")) m.SetFloat("_Cull", cull);
@@ -447,7 +454,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         if (z != null && z != zone) { zone = z; if (arena == null) Say(z.name, 1.8f); }
         if (zone != null) { fogCol = Color.Lerp(fogCol, Hex(zone.fog), Mathf.Min(1, dt * 2)); hemiCol = Color.Lerp(hemiCol, Hex(zone.hemi), Mathf.Min(1, dt * 2)); }
         var fg = Lin(fogCol.r, fogCol.g, fogCol.b); RenderSettings.fogColor = fg; cam.backgroundColor = Lin(fogCol.r * 0.8f, fogCol.g * 0.8f, fogCol.b * 0.8f);
-        var ground = Hex("#3a2616"); const float I = 0.62f;
+        var ground = Hex("#3a2616"); float I = lookOn ? 0.46f : 0.62f;
         RenderSettings.ambientSkyColor = Lin(hemiCol.r * I, hemiCol.g * I, hemiCol.b * I); RenderSettings.ambientGroundColor = Lin(ground.r * I, ground.g * I, ground.b * I);
         RenderSettings.ambientEquatorColor = Lin((hemiCol.r + ground.r) * 0.5f * I, (hemiCol.g + ground.g) * 0.5f * I, (hemiCol.b + ground.b) * 0.5f * I);
         // alleen de lampen dichtbij branden echt (net als in de browserversie)
@@ -457,7 +464,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         for (int i = 0; i < pool.Length; i++)
         {
             var k = poolK[i];
-            if (k != null && near.Contains(k)) pool[i].intensity = Mathf.Lerp(pool[i].intensity, k.I * 1.5f, Mathf.Min(1, dt * 3));
+            if (k != null && near.Contains(k)) pool[i].intensity = Mathf.Lerp(pool[i].intensity, k.I * (lookOn ? 2.2f : 1.5f), Mathf.Min(1, dt * 3));
             else
             {
                 pool[i].intensity = Mathf.Lerp(pool[i].intensity, 0, Mathf.Min(1, dt * 5));
@@ -559,6 +566,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
             {
                 string n = inv[ix]; inv.RemoveAt(ix); dropT = 0.35f; var m = MakeSmall("ing_" + n, 0.9f); int k = inpan.Count + fly.Count; float a = k * 2.4f, kr = 0.55f * Mathf.Min(1, k);
                 var to = S.floor ? new Vector3(S.x + 1.8f, 1.2f, S.z - (k - 1.5f) * 0.7f) : new Vector3(S.x + Mathf.Cos(a) * kr, S.y + (pn ? 0.62f : 0.1f) + m.y0 + (k > 3 ? 0.2f : 0f), S.z - Mathf.Sin(a) * kr);
+                if (st.at == "plank") { float[] zo = { 1.4f, -1.4f, 2.3f, -2.3f }; to = new Vector3(S.x + (k > 3 ? 0.8f : 0f), S.y + 0.05f + m.y0, S.z + zo[k % 4]); }   // op de snijplank netjes naast elkaar
                 fly.Add(new Fly { m = m, t = 0, from = P + Vector3.up * (carryH + 0.2f), to = to }); m.t.position = P + Vector3.up * (carryH + 0.2f);
             }
         }
