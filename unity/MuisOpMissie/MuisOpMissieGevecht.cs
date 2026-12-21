@@ -185,7 +185,7 @@ public partial class MuisOpMissieSpel
         held = false; cGot = false; if (ring != null) ring.SetActive(false);
         string[] l0 = { "Wat doe jij in MIJN keuken, muis?! Eruit!", "Daar is die muis weer! Pak aan!", "Blijf van mijn keuken af!", "Nu gooi ik nog harder!", "Laatste keer, muis! Nu krijg je alles!" };
         string line = A.d.id == "A0" ? l0[recipe >= NLV - 2 ? 4 : recipe % 4] : A.d.id == "A1" ? "HÉ! Een muis op MIJN aanrecht?! Die gehaktballen krijg je nooit!" : "Jij weer?! Van mijn olijven blijf je af, muis!";
-        Say("Chef Bert: " + line + "\nOntwijk alles wat hij gooit. Let op de rode cirkels!", 4f);
+        Say("Chef Bert: " + line, 3f);
         StartWave(A, true); A.wt = -2.5f;
     }
     void StartWave(Arena A, bool quiet) { A.q = GenWave(A, A.wave); A.wt = 0; A.brk = 0; if (!quiet) Say("Golf " + (A.wave + 1) + " van " + A.waves, 1.8f); }
@@ -463,7 +463,7 @@ public partial class MuisOpMissieSpel
             bool hx = Mathf.Abs(P.x - e.p.x) < e.r + 0.3f, hz = Mathf.Abs(P.z - e.p.z) < e.r + 0.3f, hy = P.y < e.p.y + e.h && P.y + 1.1f + carryH > e.p.y;
             if (hx && hz && hy && !held)
             {
-                if (V.y < 0 && P.y > e.p.y + e.h * 0.45f) { e.alive = false; e.dead = 30f; V.y = 10f; }
+                if (V.y < 0 && P.y > e.p.y + e.h * 0.25f) { e.alive = false; e.dead = 30f; V.y = 10f; }
                 else Hurt(e.p);
             }
         }
@@ -496,6 +496,7 @@ public partial class MuisOpMissieSpel
         if (a[0] == "endwave") { if (arena != null) { ClearAtk(); arena.q.Clear(); arena.brk = 9f; } return true; }
         if (a[0] == "lastwave") { if (arena != null) { ClearAtk(); arena.q.Clear(); arena.wave = arena.waves - 1; arena.brk = 9f; } return true; }
         if (a[0] == "foe") { var e = foes[int.Parse(a[1])]; P = e.p + new Vector3(0, a.Length > 2 ? float.Parse(a[2], ic) : 0f, a.Length > 3 ? float.Parse(a[3], ic) : 0f); V = Vector3.zero; yaw = Mathf.PI; return true; }
+        if (a[0] == "cull") { foreach (var m in mats) if (m != null && m.HasProperty("_Cull")) m.SetFloat("_Cull", float.Parse(a[1], ic)); return true; }
         if (a[0] == "look") { yaw = Mathf.Atan2(float.Parse(a[1], ic) - P.x, float.Parse(a[2], ic) - P.z); if (a.Length > 3) pitch = float.Parse(a[3], ic); return true; }
         return false;
     }

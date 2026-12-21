@@ -481,12 +481,13 @@ public partial class MuisOpMissieSpel : MonoBehaviour
     Small MakeSmall(string prefab, float size, bool flat = false)
     {
         var t = BuildPrefab(prefab, null); if (t == null) { var g = GameObject.CreatePrimitive(PrimitiveType.Sphere); var c = g.GetComponent<Collider>(); if (c != null) Destroy(c); t = g.transform; }
-        t.SetParent(transform, false); t.position = Vector3.zero; t.rotation = flat ? Quaternion.Euler(90f, 0, 0) : Quaternion.identity;
+        t.SetParent(transform, false); t.position = Vector3.zero; t.rotation = Quaternion.identity;
         var rs = t.GetComponentsInChildren<Renderer>(); var sm = new Small { t = t, h = size, y0 = 0, n = prefab };
         if (rs.Length > 0)
         {
             var b = rs[0].bounds; foreach (var r in rs) { b.Encapsulate(r.bounds); r.shadowCastingMode = ShadowCastingMode.Off; }
             float s = size / Mathf.Max(0.01f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z))); t.localScale = t.localScale * s; sm.h = b.size.y * s; sm.y0 = -b.min.y * s;
+            if (flat) { var ls = t.localScale; t.localScale = new Vector3(ls.x, ls.y * 0.3f, ls.z); sm.h *= 0.3f; sm.y0 *= 0.3f; }   // een plat sneetje
         }
         return sm;
     }
@@ -780,7 +781,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
             var cur = Cur(R); int px = 46; for (int i = 0; i < R.steps.Length; i++) { px += 26; if (i >= stp) px += R.steps[i].need.Length * 24; }
             bool anyI = false, allI = cur.need.Length > 0; foreach (var n in cur.need) { if (inv.Contains(n)) anyI = true; if (!inv.Contains(n) && !pan.Contains(n)) allI = false; }
             bool go = cook == null && anyI; if (go) px += 30;
-            Panel(new Rect(x, y, w, (px + 10) * s), new Color(0.12f, 0.07f, 0.04f, 0.78f));
+            menuR = new Rect(x, y, w, (px + 10) * s); Panel(menuR, new Color(0.12f, 0.07f, 0.04f, 0.78f));
             float ty = y + 8 * s; Icon(R.dish, x + 10 * s, ty, 28 * s); Shadow(new Rect(x + 46 * s, ty, w, 30 * s), "Level " + (recipe + 1) + ": kook " + R.n, left, new Color(1f, 0.86f, 0.4f)); ty += 36 * s;
             for (int i = 0; i < R.steps.Length; i++)
             {
@@ -822,7 +823,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         FightGUI(s, st);
         if (Cursor.lockState != CursorLockMode.Locked && !testOn) Shadow(new Rect(Screen.width * 0.1f, Screen.height * 0.45f, Screen.width * 0.8f, 80 * s), "Klik om te spelen. WASD = lopen, muis = kijken, spatie = springen, shift = bukken.", st, Color.white);
     }
-    readonly List<Rect> placed = new List<Rect>(); readonly Dictionary<string, Texture2D> icons = new Dictionary<string, Texture2D>();
+    Rect menuR; readonly List<Rect> placed = new List<Rect>(); readonly Dictionary<string, Texture2D> icons = new Dictionary<string, Texture2D>();
     void Icon(string k, float x, float y, float sz) { Texture2D t; if (!icons.TryGetValue(k, out t) && !icons.TryGetValue("brood", out t)) return; GUI.DrawTexture(new Rect(x, y, sz, sz), t); }
     static GUIStyle small2(GUIStyle b) { return new GUIStyle(b) { alignment = TextAnchor.UpperCenter }; }
     void Marker(Vector3 world, string label, GUIStyle st, Color c, float s)
@@ -833,6 +834,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         if (off) { float cx = W / 2, cy = H / 2, dx = sx - cx, dy = sy - cy; if (behind && Mathf.Abs(dy) < 1) dy = 1; float k = Mathf.Min((W / 2 - m) / Mathf.Max(1e-3f, Mathf.Abs(dx)), (H / 2 - m - 20 * s) / Mathf.Max(1e-3f, Mathf.Abs(dy))); sx = cx + dx * Mathf.Min(1, k); sy = cy + dy * Mathf.Min(1, k); }
         float dist = new Vector2(P.x - world.x, P.z - world.z).magnitude; if (dist < 3f) return;
         var mr = new Rect(sx - 110 * s, sy - 22 * s, 220 * s, 44 * s);
+        if (mr.Overlaps(menuR)) mr.x = menuR.xMax + 8 * s; if (mr.x > Screen.width - 360 * s && mr.y < 100 * s) mr.y = 100 * s;   // niet over het menu of de hartjes
         for (int n = 0; n < 8; n++) { bool hit = false; foreach (var q in placed) if (q.Overlaps(mr)) hit = true; if (!hit) break; mr.y += 46 * s; }   // wegwijzers nooit over elkaar
         placed.Add(mr);
         Shadow(mr, (off ? "> " : "") + label + "\n" + Mathf.RoundToInt(dist / 3f) + " m", st, c);
