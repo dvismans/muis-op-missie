@@ -219,7 +219,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         P = new Vector3(meta.start[0], meta.start[1], meta.start[2]); V = Vector3.zero;
         mj = new Dictionary<string, Transform>(); mouse = BuildPrefab("mouse", mj); if (mouse != null) { mouse.SetParent(transform, false); foreach (var t in mouse.GetComponentsInChildren<Transform>(true)) rest[t] = t.localRotation; if (mj.ContainsKey("b")) bRest = mj["b"].localPosition; }
         LoadFight();
-        SetupLook(); LoadLife();
+        SetupLook(); LoadLife(); LoadCat();
         Say("Level 1: kook " + meta.game.recipes[0].n + "!", 3.5f);
     }
 
@@ -341,13 +341,13 @@ public partial class MuisOpMissieSpel : MonoBehaviour
                 else if (a[0] == "jump") { testJump = true; }
                 else if (a[0] == "chef") { C = new Vector3(float.Parse(a[1], inv0), 0, float.Parse(a[2], inv0)); if (a.Length > 3) cSt = a[3]; cLost = 0; cCool = 0; cLx = P.x; cLz = P.z; }
                 else if (a[0] == "hp") { hp = int.Parse(a[1]); hurtT = 0; }
-                else TestFight(a);
+                else if (!TestCat(a)) TestFight(a);
             }
             catch (Exception ex) { err = " FOUT " + ex.Message; }
             if (a[0] == "wait") yield return new WaitForSeconds(float.Parse(a[1], inv0));
             else if (a[0] == "shot") { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, a[1] + ".png"), Screen.height < 500 ? 2 : 1); yield return null; yield return null; }
             else yield return null;
-            log.Add(raw + " => P=" + P.ToString("F1") + " onG=" + onG + " zone=" + (zone != null ? zone.k : "-") + " hp=" + hp + " recipe=" + recipe + " stp=" + stp + " keys=" + keys + " inv=[" + string.Join(",", inv.ToArray()) + "] pan=[" + string.Join(",", pan.ToArray()) + "] cook=" + (cook != null ? (cook.st.act + " " + cook.t.ToString("F2") + "/" + cook.T) : "-") + " chef=" + cSt + "@" + C.x.ToString("F0") + "," + C.z.ToString("F0") + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("F0") + FightLog() + " msg=" + (msgT > 0 ? msg.Replace("\n", " / ") : "") + err);
+            log.Add(raw + " => P=" + P.ToString("F1") + " onG=" + onG + " " + CatLog() + " zone=" + (zone != null ? zone.k : "-") + " hp=" + hp + " recipe=" + recipe + " stp=" + stp + " keys=" + keys + " inv=[" + string.Join(",", inv.ToArray()) + "] pan=[" + string.Join(",", pan.ToArray()) + "] cook=" + (cook != null ? (cook.st.act + " " + cook.t.ToString("F2") + "/" + cook.T) : "-") + " chef=" + cSt + "@" + C.x.ToString("F0") + "," + C.z.ToString("F0") + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("F0") + FightLog() + " msg=" + (msgT > 0 ? msg.Replace("\n", " / ") : "") + err);
             File.WriteAllLines(Path.Combine(dir, "log.txt"), log.ToArray());
         }
         testOn = false; log.Add("KLAAR"); File.WriteAllLines(Path.Combine(dir, "log.txt"), log.ToArray());
@@ -364,7 +364,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         Vector3 d = b - a; float best = -1f;
         for (int i = 0; i < cols.Length; i++)
         {
-            if (cols[i].off || (camOnly && cols[i].nocam) || (!camOnly && i >= footIx)) continue; float t0 = 0f, t1 = 1f; bool ok = true;
+            if (cols[i].off || (camOnly && cols[i].nocam && (i >= footIx || cols[i].y1 - cols[i].y0 < 2.2f || Mathf.Max(cols[i].x1 - cols[i].x0, cols[i].z1 - cols[i].z0) < 2.6f)) || (!camOnly && i >= footIx)) continue; float t0 = 0f, t1 = 1f; bool ok = true;
             for (int ax = 0; ax < 3 && ok; ax++)
             {
                 float o = ax == 0 ? a.x : ax == 1 ? a.y : a.z, dd = ax == 0 ? d.x : ax == 1 ? d.y : d.z;
@@ -389,7 +389,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         if (ClickDown()) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         if (EscDown()) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         if (Cursor.lockState == CursorLockMode.Locked && !testOn) { var lk = LookIn(); yaw += lk.x * 0.0028f; pitch = Mathf.Clamp(pitch - lk.y * 0.0028f, -1.25f, 1.4f); }
-        gameT += dt; UpdatePlayer(dt); UpdateGame(dt); UpdateFight(dt); UpdateChef(dt); UpdateCookFx(dt); UpdateLife(dt); UpdateCamera(dt); UpdateWorld(dt); UpdateLook(dt);
+        gameT += dt; UpdatePlayer(dt); UpdateGame(dt); UpdateFight(dt); UpdateChef(dt); UpdateCat(dt); UpdateCookFx(dt); UpdateLife(dt); UpdateCamera(dt); UpdateWorld(dt); UpdateLook(dt);
         if (msgT > 0) msgT -= dt;
     }
 
@@ -562,7 +562,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         var R = Rec(); dropT -= dt; if (R == null) return; var st = Cur(R); var S = Stn(st.at); var SP = new Vector3(S.x, S.y, S.z);
         float dS = new Vector2(P.x - S.x, P.z - S.z).magnitude; bool pn = st.at == "pan";
         // wat je draagt springt in de pan / op de plank als je ernaast staat
-        if (cook == null && dropT <= 0 && dS < 3.6f && (S.floor ? P.y < 2f : P.y > S.y - 3f))
+        if (cook == null && dropT <= 0 && dS < 3.6f && (S.floor ? P.y < 2f : P.y > S.y - 3.4f))
         {
             int ix = inv.FindIndex(n => Has(st.need, n) && !pan.Contains(n));
             if (ix >= 0)
@@ -596,7 +596,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         }
         if (cook != null)
         {
-            var c = cook; bool nearC = dS < 4.2f && (S.floor ? P.y < 3f : P.y > S.y - 3f);
+            var c = cook; bool nearC = dS < 4.2f && (S.floor ? P.y < 3f : P.y > S.y - 3.4f);
             // JIJ doet het werk: heen en weer rennen om te smeren / roeren / mengen, springen om te snijden, om te keren of de hendel in te duwen. Alleen de oven bakt vanzelf.
             if (NeedsHeat(c.st.at) && !Heat(c, S, dt)) { }
             else if (c.st.act == "wait") c.t += dt;

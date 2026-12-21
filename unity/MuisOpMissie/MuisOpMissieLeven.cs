@@ -72,6 +72,7 @@ public partial class MuisOpMissieSpel
         // broodrooster: hendel zakt bij elke sprong, het hele ding veert in
         bool atT = cook != null && cook.st.at == "toaster"; float wantY = atT ? -0.82f * Mathf.Clamp01(cook.t / cook.T) : 0f; leverY = Mathf.Lerp(leverY, wantY, Mathf.Min(1, dt * (atT ? 14f : 20f)));
         float sq = atT || (prevCook == null && bump > 0 && leverY < -0.01f) ? bump : 0f; var sc = new Vector3(1 + 0.07f * sq, 1 - 0.14f * sq, 1 + 0.07f * sq);
+        if (atT) { var St = Stn("toaster"); foreach (var m in inpan) { var bp = m.t.position; m.t.position = new Vector3(bp.x, St.y - 0.5f + leverY * 0.6f, bp.z); m.t.rotation = Quaternion.identity; } }
         Transform tt; if (tagT.TryGetValue("toaster", out tt)) tt.localScale = sc;
         if (tagT.TryGetValue("lever", out tt)) { tt.localScale = sc; tt.position = tagP["lever"] + new Vector3(0, leverY * sc.y, 0); }
         // koekenpan: schudt terwijl je bakt en wipt op bij een sprong

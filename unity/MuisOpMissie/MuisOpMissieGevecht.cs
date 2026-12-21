@@ -122,7 +122,7 @@ public partial class MuisOpMissieSpel
         if (t != null) { t.SetParent(h, false); t.localScale = t.localScale * scale; t.localPosition = t.localPosition + new Vector3(0, y, 0); }
         return h;
     }
-    Vector3 ChefHand() { Transform h; if (cj.TryGetValue("handR", out h)) return h.position; return C + Vector3.up * 8f; }
+    Vector3 ChefHand() { Transform h; if (hold != null && hold.gameObject.activeInHierarchy) return hold.position; if (cj.TryGetValue("handR", out h)) return h.position; return C + Vector3.up * 8f; }
 
     // botsen en vallen voor Pino en de eetvijanden (zelfde regels als in de browserversie)
     void MoveEnt(ref Vector3 p, ref Vector3 v, ref bool og, float r, float h, float dt, bool step)
@@ -387,7 +387,7 @@ public partial class MuisOpMissieSpel
             if (holdK != nx.k)
             {
                 KillT(hold); hold = BuildPrefab("hold_" + nx.k, null); holdK = nx.k; Transform h;
-                if (hold != null && cj.TryGetValue("handR", out h)) { hold.SetParent(h, false); float r = nx.k == "gooi" ? 0.45f : nx.k == "bal" ? 0.6f : nx.k == "ei" ? 0.4f : nx.k == "olijf" ? 0.5f : 0f; hold.localPosition += new Vector3(-0.96f * r, 0, -0.27f * r); }
+                if (hold != null && cj.TryGetValue("handR", out h)) { hold.SetParent(h, false); float r = nx.k == "gooi" ? 0.7f : nx.k == "bal" ? 0.9f : nx.k == "ei" ? 0.58f : nx.k == "olijf" ? 0.72f : 0f; hold.localPosition += new Vector3(-0.96f * r, 0, -0.27f * r); }
             }
             if (hold != null) { hold.gameObject.SetActive(true); holdOn = true; }
         }

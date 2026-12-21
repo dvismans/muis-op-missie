@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 
 public partial class MuisOpMissieSpel
 {
-    const int RN = 4; const float RW = 1.15f, RDONE = 0.8f;
+    const int RN = 5; const float RW = 1.15f, RDONE = 0.8f;
     class Rub { public List<string> order = new List<string>(); public int li; public bool loaded; public bool[] cell = new bool[RN * RN]; public int filled; public List<GameObject> blobs = new List<GameObject>(); public Small bas; public float top; public Transform knife, tip; public Material tipM; public bool ownBase; public Material lm; }
     class Bit { public Small s; public Vector3 v; public float life, floorY; public bool stay; }
     Rub rub; readonly List<Bit> bits = new List<Bit>(); float flipT = 0f, stirA = 0f, stirD = 0f, hideT = 0f; Transform toolT; string toolK = "";
@@ -77,25 +77,27 @@ public partial class MuisOpMissieSpel
             float cs = 2 * RW / RN;
             for (int i = 0; i < RN * RN; i++)
             {
-                if (rub.cell[i]) continue; float cx = S.x - RW + (i % RN + 0.5f) * cs, cz = S.z - RW + (i / RN + 0.5f) * cs;
+                if (rub.cell[i]) continue; float cx = S.x - RW + (i % RN + 0.5f) * cs, cz = S.z - RW + (i / RN + 0.5f) * cs; if (!RubIn(i)) continue;
                 if (new Vector2(P.x - cx, P.z - cz).magnitude > 0.52f) continue; rub.cell[i] = true; rub.filled++;
                 var g = new GameObject("beleg"); g.transform.SetParent(transform, false); g.AddComponent<MeshFilter>().sharedMesh = puffMesh; var mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterial = RubMat(col); mr.shadowCastingMode = ShadowCastingMode.Off;
                 float jx = (Mathf.PerlinNoise(i * 3.7f, rub.li * 5.1f) - 0.5f) * 0.14f, jz = (Mathf.PerlinNoise(i * 1.3f, rub.li * 2.9f + 4f) - 0.5f) * 0.14f;
                 g.transform.position = new Vector3(cx + jx, rub.top + 0.012f + rub.li * 0.022f, cz + jz); g.transform.localScale = new Vector3(cs * 1.25f, 0.05f, cs * 1.25f); g.transform.rotation = Quaternion.Euler(0, i * 47f, 0); rub.blobs.Add(g);
                 PuffAt(new Vector3(cx, rub.top + 0.15f, cz), 2, col, 1.2f, 0.14f, 0.6f, 0.9f);
             }
-            if (rub.filled >= Mathf.CeilToInt(RN * RN * RDONE))
+            if (rub.filled >= Mathf.CeilToInt(RubTotal * RDONE))
             {
                 for (int i = 0; i < RN * RN; i++) rub.cell[i] = false; rub.filled = 0; rub.li++; rub.loaded = false; rub.tip.gameObject.SetActive(false); rub.lm = null;
                 PuffAt(new Vector3(S.x, rub.top + 0.3f, S.z), 14, col, 3f, 0.24f, 1f, 0.9f); Shake(0.05f);
                 if (rub.li < rub.order.Count) Say("Mooi! Nu " + IngName(rub.order[rub.li]).ToLower() + ".", 2.2f);
             }
         }
-        c.t = Mathf.Min(c.T, c.T * (rub.li + Mathf.Min(1f, rub.filled / (RN * RN * RDONE))) / rub.order.Count);
+        c.t = Mathf.Min(c.T, c.T * (rub.li + Mathf.Min(1f, rub.filled / (RubTotal * RDONE))) / rub.order.Count);
         // de potjes en pakjes zijn stevig: je loopt ertegenaan, niet erdoorheen
         foreach (var m in inpan) { float dx = P.x - m.t.position.x, dz = P.z - m.t.position.z, d = Mathf.Sqrt(dx * dx + dz * dz); if (d < 0.62f && d > 0.001f && Mathf.Abs(P.y - S.y) < 1.2f) { P.x += dx / d * (0.62f - d); P.z += dz / d * (0.62f - d); } }
     }
     Material RubMat(Color c) { if (rub.lm == null) rub.lm = ColMat(c); return rub.lm; }
+    static bool RubIn(int i) { float u = (i % RN + 0.5f) / RN * 2 - 1, v = (i / RN + 0.5f) / RN * 2 - 1; return u * u + v * v < 0.98f; }
+    static int RubTotal { get { int n = 0; for (int i = 0; i < RN * RN; i++) if (RubIn(i)) n++; return n; } }
     static void SetCol(Material m, Color c) { if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); if (m.HasProperty("_Color")) m.SetColor("_Color", c); if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", c * 0.12f); }
 
     // ---------- springen: snijden, omkeren, hendel ----------
@@ -158,23 +160,23 @@ public partial class MuisOpMissieSpel
     Transform dial, dialPtr, mixT; Material dialM, mixM; string heatAt = ""; bool heatOn = false; float flameT = 0f, crankA = 0f, mixK = 0f; int ballN = 0; Color mixTo; readonly List<Transform> lumps = new List<Transform>(); readonly Dictionary<Transform, Vector3> baseSc = new Dictionary<Transform, Vector3>();
     static bool NeedsHeat(string at) { return at == "pan" || at == "pot" || at == "oven"; }
     GameObject Ball(Color c, Vector3 pos, Vector3 sc, out Material m) { var g = new GameObject("kookding"); g.transform.SetParent(transform, false); g.AddComponent<MeshFilter>().sharedMesh = puffMesh; var mr = g.AddComponent<MeshRenderer>(); m = ColMat(c); mr.sharedMaterial = m; mr.shadowCastingMode = ShadowCastingMode.Off; g.transform.position = pos; g.transform.localScale = sc; return g; }
-    Vector3 DialPos(StationRec S) { return S.floor ? new Vector3(S.x - 1.2f, 0f, S.z + 3.2f) : new Vector3(41.0f, 6.4f, S.z + 0.2f); }
+    Vector3 DialPos(StationRec S) { return S.floor ? new Vector3(S.x - 1.2f, 0f, S.z + 3.2f) : new Vector3(40.9f, 6.4f, S.z + 1.9f); }
     // true als het vuur brandt; anders staat er een grote draaiknop waar je tegenaan moet rennen
     bool Heat(Cook c, StationRec S, float dt)
     {
-        if (heatAt != c.st.at) { HeatOff(); heatAt = c.st.at; var dp = DialPos(S); Material m; dial = Ball(new Color(0.75f, 0.1f, 0.08f), dp + Vector3.up * 0.3f, new Vector3(1.3f, 0.6f, 1.3f), out dialM).transform; dialPtr = Ball(Color.white, dp + new Vector3(0, 0.6f, 0.3f), new Vector3(0.16f, 0.1f, 0.6f), out m).transform; }
+        if (heatAt != c.st.at) { HeatOff(); heatAt = c.st.at; var dp = DialPos(S); Material m; dial = Ball(new Color(0.75f, 0.1f, 0.08f), dp + Vector3.up * 0.2f, new Vector3(1.5f, 0.4f, 1.5f), out dialM).transform; dialPtr = Ball(Color.white, dp + new Vector3(0, 0.4f, 0.35f), new Vector3(0.2f, 0.12f, 0.75f), out m).transform; }
         if (!heatOn)
         {
             var dp = DialPos(S); float dx = P.x - dp.x, dz = P.z - dp.z, d = Mathf.Sqrt(dx * dx + dz * dz);
-            if (d < 1.05f && Mathf.Abs(P.y - dp.y) < 1.5f) { heatOn = true; SetCol(dialM, new Color(0.2f, 0.7f, 0.25f)); dialPtr.position = dp + new Vector3(0.3f, 0.6f, 0); dialPtr.rotation = Quaternion.Euler(0, 90f, 0); PuffAt(dp + Vector3.up * 0.8f, 10, new Color(1f, 0.7f, 0.2f), 2.5f, 0.2f, 1f, 0.9f); Shake(0.04f); Say(S.floor ? "Klik! De oven staat aan." : "Klik! Het vuur brandt.", 1.6f); }
+            if (d < 1.05f && Mathf.Abs(P.y - dp.y) < 1.5f) { heatOn = true; SetCol(dialM, new Color(0.2f, 0.7f, 0.25f)); dialPtr.position = dp + new Vector3(0.35f, 0.4f, 0); dialPtr.rotation = Quaternion.Euler(0, 90f, 0); PuffAt(dp + Vector3.up * 0.8f, 10, new Color(1f, 0.7f, 0.2f), 2.5f, 0.2f, 1f, 0.9f); Shake(0.04f); Say(S.floor ? "Klik! De oven staat aan." : "Klik! Het vuur brandt.", 1.6f); }
             return heatOn;
         }
         flameT -= dt;
         if (flameT <= 0)
         {
-            flameT = 0.07f; float a = UnityEngine.Random.value * 6.28f, r = c.st.at == "pot" ? 1.15f : 1.0f;
+            flameT = 0.04f; float a = UnityEngine.Random.value * 6.28f, r = c.st.at == "pot" ? 1.35f : 1.3f;
             if (S.floor) PuffAt(new Vector3(S.x + 1.6f, 1.2f + UnityEngine.Random.value * 2.5f, S.z + (UnityEngine.Random.value - 0.5f) * 3f), 1, new Color(1f, 0.5f, 0.1f), 0.4f, 0.3f, 1.5f, 0.5f);
-            else PuffAt(new Vector3(S.x + Mathf.Cos(a) * r, 6.5f, S.z + Mathf.Sin(a) * r), 1, new Color(0.25f, 0.5f, 1f), 0.3f, 0.2f, 2.2f, 0.9f);
+            else PuffAt(new Vector3(S.x + Mathf.Cos(a) * r, 6.55f, S.z + Mathf.Sin(a) * r), 1, UnityEngine.Random.value < 0.3f ? new Color(1f, 0.6f, 0.15f) : new Color(0.25f, 0.55f, 1f), 0.3f, 0.34f, 3.2f, 0.95f);
         }
         return true;
     }
