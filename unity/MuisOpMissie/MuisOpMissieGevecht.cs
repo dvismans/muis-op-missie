@@ -274,7 +274,7 @@ public partial class MuisOpMissieSpel
                     SetA(a.ring, 0.5f + 0.4f * Mathf.Sin(a.t * 20f)); float rs = 1.6f * (1.3f - 0.3f * s); a.ring.transform.localScale = new Vector3(rs, 1, rs);
                     if (s >= 1)
                     {
-                        a.landed = true; a.dmg = false; KillGo(a.ring); a.ring = null;
+                        a.landed = true; a.dmg = false; KillGo(a.ring); a.ring = null; Shake(0.06f); PuffAt(new Vector3(a.to.x, a.y0 + 0.2f, a.to.z), 6, cDust, 2.4f);
                         if (new Vector2(P.x - a.to.x, P.z - a.to.z).magnitude < 1.5f && P.y < a.y0 + 2f) Hurt(a.to);
                         a.m.rotation = Quaternion.identity; a.m.position = new Vector3(a.to.x, top, a.to.z);
                         a.col = AllocCol(new Box { x0 = a.to.x - 0.8f, x1 = a.to.x + 0.8f, y0 = a.y0, y1 = a.y0 + (a.kind ? 1.65f : 1.1f), z0 = a.to.z - 0.8f, z1 = a.to.z + 0.8f }); a.life = 2.6f;
@@ -305,7 +305,7 @@ public partial class MuisOpMissieSpel
                     if (new Vector2(P.x - a.x, P.z - a.z).magnitude < rad * 0.9f && a.y < P.y + 1.3f + carryH && a.y > P.y) Hurt(new Vector3(a.x, 0, a.z));
                     if (a.y <= a.y0)
                     {
-                        a.landed = true; a.dmg = false; KillGo(a.ring); a.ring = null;
+                        a.landed = true; a.dmg = false; KillGo(a.ring); a.ring = null; Shake(a.k == "pizza" ? 0.3f : 0.16f); PuffAt(new Vector3(a.x, a.y0 + 0.2f, a.z), 12, cDust, 4f, 0.4f);
                         if (new Vector2(P.x - a.x, P.z - a.z).magnitude < rad && P.y < a.y0 + 1.2f) Hurt(new Vector3(a.x, 0, a.z));
                         float h = rad * 0.75f; a.col = AllocCol(new Box { x0 = a.x - h, x1 = a.x + h, y0 = a.y0, y1 = a.y0 + 0.3f, z0 = a.z - h, z1 = a.z + h }); a.life = a.k == "pan" ? 1.7f : 1.3f;
                     }
@@ -410,7 +410,7 @@ public partial class MuisOpMissieSpel
         {
             h.t -= dt; bool on = h.t <= 0; if (h.g.gameObject.activeSelf != on) h.g.gameObject.SetActive(on); if (!on) continue;
             h.g.Rotate(0, dt * 115f, 0, Space.World); h.g.position = new Vector3(h.d.x, h.d.y + 1f + Mathf.Sin(gameT * 3f + h.d.x) * 0.15f, h.d.z);
-            if (Mathf.Abs(P.x - h.d.x) < 1.3f && Mathf.Abs(P.z - h.d.z) < 1.3f && Mathf.Abs(P.y - h.d.y) < 1.6f && hp < 5) { hp++; h.t = 45f; Say("Hartje! Een leven erbij.", 1.6f); }
+            if (Mathf.Abs(P.x - h.d.x) < 1.3f && Mathf.Abs(P.z - h.d.z) < 1.3f && Mathf.Abs(P.y - h.d.y) < 1.6f && hp < 5) { hp++; h.t = 45f; PuffAt(h.g.position, 10, new Color(1f, 0.25f, 0.3f), 2.6f, 0.22f); Say("Hartje! Een leven erbij.", 1.6f); }
         }
     }
     float fWind = 0f;
@@ -463,7 +463,7 @@ public partial class MuisOpMissieSpel
             bool hx = Mathf.Abs(P.x - e.p.x) < e.r + 0.3f, hz = Mathf.Abs(P.z - e.p.z) < e.r + 0.3f, hy = P.y < e.p.y + e.h && P.y + 1.1f + carryH > e.p.y;
             if (hx && hz && hy && !held)
             {
-                if (V.y < 0 && P.y > e.p.y + e.h * 0.25f) { e.alive = false; e.dead = 30f; V.y = 10f; }
+                if (V.y < 0 && P.y > e.p.y + e.h * 0.25f) { e.alive = false; e.dead = 30f; V.y = 10f; Shake(0.1f); PuffAt(e.p + Vector3.up * 0.4f, 12, e.d.type == "olijf" ? new Color(0.23f, 0.35f, 0.1f) : e.d.type == "knoflook" ? new Color(0.96f, 0.93f, 0.88f) : e.d.type == "gehakt" ? new Color(0.54f, 0.29f, 0.16f) : new Color(0.85f, 0.15f, 0.1f), 3.5f, 0.3f); }
                 else Hurt(e.p);
             }
         }

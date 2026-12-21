@@ -39,7 +39,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
     [Serializable] class SpotRec { public float x; public float z; public float yaw; }
     [Serializable] class ChefRec { public float x; public float z; public SpotRec[] spots; public SpotRec[] lap; public SpotRec door; }
     [Serializable] class GameRec { public RecipeRec[] recipes; public ItemRec[] items; public StationRec[] stations; public NameRec[] ings; public ChefRec chef; public float[] cp; public int hp; public float DH; public ArenaRec[] arenas; public FoeRec[] foes; public HeartRec[] hearts; public IconRec[] icons; }
-    [Serializable] class Meta { public GameRec game; public int v; public MatRec[] mats; public TexRec[] texs; public MeshRec[] meshes; public int[] world; public GateRec[] gates; public PrefabRec[] prefabs; public float[] cols; public LampRec[] lamps; public ZoneRec[] zones; public float[] start; public float MS; }
+    [Serializable] class Meta { public GameRec game; public int v; public MatRec[] mats; public TexRec[] texs; public MeshRec[] meshes; public int[] world; public GateRec[] gates; public PrefabRec[] prefabs; public float[] cols; public TagRec[] tags; public LampRec[] lamps; public ZoneRec[] zones; public float[] start; public float MS; }
 
     Meta meta; byte[] data; int blob;
     Material[] mats; Texture2D[] texs; Mesh[] meshCache;
@@ -219,7 +219,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         P = new Vector3(meta.start[0], meta.start[1], meta.start[2]); V = Vector3.zero;
         mj = new Dictionary<string, Transform>(); mouse = BuildPrefab("mouse", mj); if (mouse != null) { mouse.SetParent(transform, false); foreach (var t in mouse.GetComponentsInChildren<Transform>(true)) rest[t] = t.localRotation; if (mj.ContainsKey("b")) bRest = mj["b"].localPosition; }
         LoadFight();
-        SetupLook();
+        SetupLook(); LoadLife();
         Say("Level 1: kook " + meta.game.recipes[0].n + "!", 3.5f);
     }
 
@@ -245,7 +245,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         {   // glanzende dingen: grijs en glanzend = metaal (pannen, kraan, messen), de rest = gelakt of glas
             float mx = Mathf.Max(r.c[0], Mathf.Max(r.c[1], r.c[2])), mn = Mathf.Min(r.c[0], Mathf.Min(r.c[1], r.c[2])), sat = mx > 0 ? (mx - mn) / mx : 0f;
             smooth = Mathf.Clamp(Mathf.Sqrt(r.sh / 150f), 0.3f, 0.92f);
-            if (r.sh >= 70f && sat < 0.18f && mx <= 0.86f && r.map < 0 && !r.tr) { metal = mx > 0.45f ? 0.9f : 0.65f; smooth = mx > 0.45f ? 0.8f : 0.62f; }
+            if (r.sh >= 70f && sat < 0.18f && mx <= 0.86f && mx >= 0.15f && r.map < 0 && !r.tr) { metal = mx > 0.45f ? 0.9f : 0.65f; smooth = mx > 0.45f ? 0.8f : 0.62f; }
         }
         if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth); if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smooth);
         if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
@@ -388,7 +388,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         if (ClickDown()) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         if (EscDown()) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         if (Cursor.lockState == CursorLockMode.Locked && !testOn) { var lk = LookIn(); yaw += lk.x * 0.0028f; pitch = Mathf.Clamp(pitch - lk.y * 0.0028f, -1.25f, 1.4f); }
-        gameT += dt; UpdatePlayer(dt); UpdateGame(dt); UpdateFight(dt); UpdateChef(dt); UpdateCamera(dt); UpdateWorld(dt); UpdateLook(dt);
+        gameT += dt; UpdatePlayer(dt); UpdateGame(dt); UpdateFight(dt); UpdateChef(dt); UpdateCookFx(dt); UpdateLife(dt); UpdateCamera(dt); UpdateWorld(dt); UpdateLook(dt);
         if (msgT > 0) msgT -= dt;
     }
 
@@ -413,12 +413,13 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         coyote = onG ? 0.12f : coyote - dt; jbuf = (JumpDown() || testJump) ? 0.14f : jbuf - dt; testJump = false;
         bool wasG = onG; if (jbuf > 0 && coyote > 0) { V.y = 13f; jbuf = 0; coyote = 0; onG = false; jumped = true; }
         if (!JumpHeld() && !testOn && V.y > 4f) V.y -= 60f * dt;
-        if (held) { V = Vector3.zero; onG = false; } else MovePlayer(dt);
+        bool og0 = onG; float vy0 = V.y; if (held) { V = Vector3.zero; onG = false; } else MovePlayer(dt);
+        if (!og0 && onG && vy0 < -9f) Land(vy0);
         hurtT = Mathf.Max(0, hurtT - dt);
         if (mouse == null) return;
         float MS = meta.MS > 0 ? meta.MS : 0.58f; float spd = new Vector2(V.x, V.z).magnitude; bool back = mv.y < 0 && mv.x == 0; animT += dt;
         mouse.position = P; mouse.rotation = Quaternion.Euler(0, yaw * Mathf.Rad2Deg + 180f, 0); // het model kijkt van zichzelf naar achteren
-        mouse.localScale = new Vector3(MS * (1 + 0.12f * dk), MS * (1 - 0.45f * dk), MS * (1 + 0.12f * dk));
+        mouse.localScale = new Vector3(MS * (1 + 0.12f * dk), MS * (1 - 0.45f * dk), MS * (1 + 0.12f * dk)); ApplySquash();
         // looppas, sprong en staart zoals in de browserversie
         float s = Mathf.Min(1f, (onG ? spd : 0f) / 6f), ph = (back ? -animT : animT) * 10f;
         if (!onG) { Rot("legL", -1f); Rot("kneeL", 1.3f); Rot("legR", 0.25f); Rot("kneeR", 0.3f); Rot("armL", -2.5f, 0, -0.08f); Rot("armR", -2.2f, 0, 0.08f); Rot("elL", -0.3f); Rot("elR", -0.3f); }
@@ -442,7 +443,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         var head = P + Vector3.up * 0.9f; float up = Mathf.Max(0, -pitch), pe = Mathf.Max(pitch, -0.15f);
         var want = head - f * (Mathf.Cos(pe) * dist) + Vector3.up * (Mathf.Sin(pe) * dist);
         float t = SegBlocked(head, want); float tu = t >= 0 ? Mathf.Max(0.1f, t - 0.06f) : 1f; camT = tu < camT ? tu : Mathf.Min(tu, camT + dt * 2.5f);
-        var pos = Vector3.Lerp(head, want, camT); if (pos.y < 0.3f) pos.y = 0.3f;
+        var pos = Vector3.Lerp(head, want, camT) + ShakeOff(); if (pos.y < 0.3f) pos.y = 0.3f;
         var look = P + f * 1.5f + Vector3.up * (1.05f + Mathf.Tan(Mathf.Min(1.35f, up * 1.15f)) * (dist + 1.5f));
         cam.transform.position = pos; cam.transform.LookAt(look);
     }
@@ -503,7 +504,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
 
     void Hurt(Vector3 from)
     {
-        if (hurtT > 0 || god) return; hp--; hurtT = 1.4f; V.y = 6f;
+        if (hurtT > 0 || god) return; hp--; hurtT = 1.4f; V.y = 6f; Shake(0.25f);
         var d = new Vector3(P.x - from.x, 0, P.z - from.z); if (d.sqrMagnitude < 1e-4f) d = Vector3.forward; d.Normalize(); V.x = d.x * 9f; V.z = d.z * 9f; kb = 0.25f;
         if (hp <= 0 && arena != null) { hp = meta.game.hp > 0 ? meta.game.hp : 5; held = false; ArenaDie(); return; }
         if (hp <= 0) { hp = meta.game.hp > 0 ? meta.game.hp : 5; LoseAll(); P = CP; V = Vector3.zero; held = false; Say("Oei! Je begint weer bij het begin van de keuken.", 3f); }
@@ -536,7 +537,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
             it.t.Rotate(0, dt * 92f, 0, Space.World); it.t.position = new Vector3(it.d.x, it.d.y + 0.1f + Mathf.Sin(gameT * 3f + it.d.x) * 0.12f, it.d.z);
             if (Mathf.Abs(P.x - it.d.x) < it.d.rad && Mathf.Abs(P.z - it.d.z) < it.d.rad && P.y > it.d.y - 0.8f && P.y < it.d.y + it.d.ht)
             {
-                it.got = true; inv.Add(it.d.n); var Cs = Cur(R); bool use = Has(Cs.need, it.d.n); bool rdy = use;
+                it.got = true; inv.Add(it.d.n); PuffAt(new Vector3(it.d.x, it.d.y + 1f, it.d.z), 8, cGold, 2.6f, 0.24f); var Cs = Cur(R); bool use = Has(Cs.need, it.d.n); bool rdy = use;
                 foreach (var n in Cs.need) if (!inv.Contains(n) && !pan.Contains(n)) rdy = false;
                 Say(IngName(it.d.n) + "!" + (rdy ? " Breng het naar " + Stn(Cs.at).name + "." : use ? " Hiermee kun je al beginnen bij " + Stn(Cs.at).name + "." : ""), 2.6f);
             }
@@ -566,7 +567,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
             {
                 string n = inv[ix]; inv.RemoveAt(ix); dropT = 0.35f; var m = MakeSmall("ing_" + n, 0.9f); int k = inpan.Count + fly.Count; float a = k * 2.4f, kr = 0.55f * Mathf.Min(1, k);
                 var to = S.floor ? new Vector3(S.x + 1.8f, 1.2f, S.z - (k - 1.5f) * 0.7f) : new Vector3(S.x + Mathf.Cos(a) * kr, S.y + (pn ? 0.62f : 0.1f) + m.y0 + (k > 3 ? 0.2f : 0f), S.z - Mathf.Sin(a) * kr);
-                if (st.at == "plank") { float[] zo = { 1.4f, -1.4f, 2.3f, -2.3f }; to = new Vector3(S.x + (k > 3 ? 0.8f : 0f), S.y + 0.05f + m.y0, S.z + zo[k % 4]); }   // op de snijplank netjes naast elkaar
+                if (st.at == "plank") to = new Vector3(S.x + (k % 4 >= 2 ? 0.95f : -0.85f), S.y + 0.05f + m.y0, S.z + (k % 2 == 0 ? 2.05f : -2.05f));   // op de snijplank netjes naast elkaar
                 fly.Add(new Fly { m = m, t = 0, from = P + Vector3.up * (carryH + 0.2f), to = to }); m.t.position = P + Vector3.up * (carryH + 0.2f);
             }
         }
@@ -588,24 +589,26 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         if (stepShowK != wantK)
         {
             Kill(stepShow); stepShow = null; stepShowK = wantK;
-            if (wantK != "") { stepShow = MakeSmall("ing_" + R.steps[0].need[0], 1.5f, R.steps[0].need[0] == "brood" && !pn && !S.floor); stepShow.t.position = S.floor ? new Vector3(S.x + 1.8f, 1.2f, S.z) : new Vector3(S.x, S.y + (pn ? 0.62f : 0.1f) + stepShow.y0, S.z); }
+            if (wantK != "" && st.at == "plank") stepShow = FlatBase(R.steps[0].need[0], S);
+            else if (wantK != "") { stepShow = MakeSmall("ing_" + R.steps[0].need[0], 1.5f, R.steps[0].need[0] == "brood" && !pn && !S.floor); stepShow.t.position = S.floor ? new Vector3(S.x + 1.8f, 1.2f, S.z) : new Vector3(S.x, S.y + (pn ? 0.62f : 0.1f) + stepShow.y0, S.z); }
         }
         if (cook != null)
         {
             var c = cook; bool nearC = dS < 4.2f && (S.floor ? P.y < 3f : P.y > S.y - 3f);
             // JIJ doet het werk: heen en weer rennen om te smeren / roeren / mengen, springen om te snijden, om te keren of de hendel in te duwen. Alleen de oven bakt vanzelf.
             if (c.st.act == "wait") c.t += dt;
+            else if (c.st.act == "rub" && c.st.at == "plank") RubUpdate(c, S, dt);
             else if (nearC)
             {
                 float mvd = new Vector2(P.x - c.pp.x, P.z - c.pp.z).magnitude;
-                if (c.st.act == "rub") { if (mvd < 1.5f && onG) c.t += mvd / 20f * c.T; }
-                else if (jumped) { c.t += c.T / 4f + 0.01f; if (stepShow != null) stepShow.t.Rotate(0, 70f, 0, Space.World); }
+                if (c.st.act == "rub") { if (mvd < 1.5f && onG) { c.t += mvd / 20f * c.T; stirD += mvd; } }
+                else if (jumped) { c.t += c.T / 4f + 0.01f; CookBump(S); CookJump(c, S); if (stepShow != null && c.st.at != "plank") stepShow.t.Rotate(0, 70f, 0, Space.World); }
             }
             c.pp = P; c.og = onG;
-            for (int i = 0; i < inpan.Count; i++) inpan[i].t.position += Vector3.up * (Mathf.Sin(gameT * 9f + i * 1.3f) * 0.004f);
+            if (c.st.at != "plank") for (int i = 0; i < inpan.Count; i++) inpan[i].t.position += Vector3.up * (Mathf.Sin(gameT * 9f + i * 1.3f) * 0.004f);
             if (c.t >= c.T)
             {
-                foreach (var m in inpan) Kill(m); inpan.Clear(); cook = null;
+                foreach (var m in inpan) Kill(m); inpan.Clear(); cook = null; RubEnd();
                 if (stp < c.R.steps.Length - 1) { used.AddRange(c.st.need); pan.Clear(); stp++; Say("Gelukt: " + c.st.label + ". Nu: " + Cur(c.R).label, 3.5f); }
                 else CookDone(c.R);
             }
@@ -614,6 +617,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
 
     void CookDone(RecipeRec R)
     {
+        PuffAt(P + Vector3.up, 18, cGold, 4f, 0.3f, 1f); Shake(0.08f);
         foreach (var st in R.steps) foreach (var n in st.need) inv.Remove(n);
         pan.Clear(); used.Clear(); stp = 0; recipe++; keys = recipe;
         var dm = MakeSmall("dish_" + R.dish, 2.6f); int k = dishes.Count; dm.t.position = new Vector3(31f + (k % 3) * 3f, 0.02f + dm.y0, 26f - (k / 3) * 3.2f); dishes.Add(dm.t);
@@ -653,10 +657,17 @@ public partial class MuisOpMissieSpel : MonoBehaviour
     }
     bool ChefSees()
     {
-        if (!InHub() || P.y > 11f) return false; float dx = P.x - C.x, dz = P.z - C.z, d = Mathf.Sqrt(dx * dx + dz * dz); if (d > (duck ? 13f : P.y > 5f ? 18f : 36f)) return false;
+        if (!InHub() || P.y > 11f || Hidden()) return false; float dx = P.x - C.x, dz = P.z - C.z, d = Mathf.Sqrt(dx * dx + dz * dz); if (d > (duck ? 13f : P.y > 5f ? 18f : 36f)) return false;
         var f = CFwd(); if ((dx * f.x + dz * f.z) / (d > 0 ? d : 1) < 0.35f && d > 5f) return false;
         return SegBlocked(new Vector3(C.x, 12.5f, C.z), new Vector3(P.x, P.y + 0.7f, P.z), false) < 0;
     }
+    // zijn voet kan alleen bij je als er niets boven je hangt (tafel, plank, kast) en er niets hoogs tussen jullie in staat
+    bool StompFree(float x, float z)
+    {
+        for (int i = 0; i < footIx; i++) { if (cols[i].off) continue; if (x + 0.2f > cols[i].x0 && x - 0.2f < cols[i].x1 && z + 0.2f > cols[i].z0 && z - 0.2f < cols[i].z1 && cols[i].y0 > P.y + 0.4f && cols[i].y0 < P.y + 9f) return false; }
+        float t = SegBlocked(new Vector3(C.x, 2.2f, C.z), new Vector3(x, P.y + 0.6f, z), false); return t < 0 || t > 0.97f;
+    }
+    bool GrabFree() { float t = SegBlocked(new Vector3(C.x, 9f, C.z), new Vector3(P.x, P.y + 0.7f, P.z), false); return t < 0 || t > 0.95f; }
     void SeeMsg() { Say("Chef Bert ziet je! Rennen en verstoppen!", 2f); }
 
     void ChefAI(float dt)
@@ -680,7 +691,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
             cT += dt; float k = cT < 0.75f ? cT / 0.75f : Mathf.Max(0, 1 - (cT - 0.75f) / 0.08f);
             if (cT < 0.45f) { cTx = Mathf.Lerp(cTx, P.x, Mathf.Min(1, dt * 5)); cTz = Mathf.Lerp(cTz, P.z, Mathf.Min(1, dt * 5)); }
             ring.SetActive(!cHit); ring.transform.position = new Vector3(cTx, 0.06f, cTz); ChefTurn(YawTo(cTx - C.x, cTz - C.z), dt, 10f);
-            if (cT >= 0.83f && !cHit) { cHit = true; ring.SetActive(false); if (new Vector2(P.x - cTx, P.z - cTz).magnitude < 2.6f && P.y < 2.5f) Hurt(new Vector3(cTx, 0, cTz)); }
+            if (cT >= 0.83f && !cHit) { cHit = true; ring.SetActive(false); Shake(0.28f); PuffAt(new Vector3(cTx, 0.1f, cTz), 12, cDust, 4f, 0.4f, 0.3f); if (new Vector2(P.x - cTx, P.z - cTz).magnitude < 2.6f && P.y < 2.5f && StompFree(P.x, P.z)) Hurt(new Vector3(cTx, 0, cTz)); }
             if (cT > 1.5f) { cSt = "chase"; cCool = 0.9f; } cMode = "stomp"; cWind = k; return;
         }
         if (cSt == "grab")
@@ -689,7 +700,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
             if (cT < 0.3f) { cTx = Mathf.Lerp(cTx, P.x, Mathf.Min(1, dt * 5)); cTz = Mathf.Lerp(cTz, P.z, Mathf.Min(1, dt * 5)); cTy = P.y; }
             ring.SetActive(!cHit); ring.transform.position = new Vector3(cTx, cTy + 0.08f, cTz);
             float gx = cTx - C.x, gz = cTz - C.z, gd = Mathf.Sqrt(gx * gx + gz * gz); cReachD = gd; ChefTurn(YawTo(gx, gz) + Mathf.Asin(Mathf.Min(0.9f, 3.3f / (gd > 0 ? gd : 1))) * Mathf.Rad2Deg, dt, 10f);
-            if (cT >= 0.8f && !cHit) { cHit = true; ring.SetActive(false); if (new Vector2(P.x - cTx, P.z - cTz).magnitude < 2.3f && Mathf.Abs(P.y - cTy) < 2.6f && hurtT <= 0) { cGot = true; Say("Chef Bert heeft je te pakken!", 1.6f); } }
+            if (cT >= 0.8f && !cHit) { cHit = true; ring.SetActive(false); if (new Vector2(P.x - cTx, P.z - cTz).magnitude < 2.3f && Mathf.Abs(P.y - cTy) < 2.6f && hurtT <= 0 && GrabFree()) { cGot = true; Say("Chef Bert heeft je te pakken!", 1.6f); } }
             held = cGot;
             if (cGot) { Transform h; if (cj.TryGetValue("handR", out h)) { var hp3 = h.position; P = new Vector3(hp3.x, Mathf.Max(0, hp3.y - 0.6f), hp3.z); } V = Vector3.zero; if (cT > 1.3f) { cGot = false; held = false; Hurt(C); LoseAll(); } }
             if (cT > 1.7f) { cSt = "chase"; cCool = 1.6f; cGot = false; held = false; } cMode = "grab"; cWind = k; return;
@@ -697,11 +708,11 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         bool sees = ChefSees();
         if (cSt == "chase")
         {
-            float d = new Vector2(P.x - C.x, P.z - C.z).magnitude; bool feel = d < 3.2f && P.y < 4f && InHub();
+            float d = new Vector2(P.x - C.x, P.z - C.z).magnitude; bool feel = d < 3.2f && P.y < 4f && InHub() && StompFree(P.x, P.z) && !Hidden();
             if (sees || feel) { cLost = 0; cLx = P.x; cLz = P.z; } else cLost += dt;
             if (cLost > 3.2f) { cSt = "idle"; cWalk = false; cT = 2f; Say("Chef Bert is je kwijt...", 1.6f); cMode = "calm"; return; }
             cCool -= dt;
-            if ((sees || feel) && d < 5.5f && P.y < 4f && cCool <= 0) { cSt = "stomp"; cT = 0; cHit = false; cTx = P.x; cTz = P.z; cMode = "stomp"; return; }
+            if ((sees || feel) && d < 5.5f && P.y < 4f && cCool <= 0 && StompFree(P.x, P.z)) { cSt = "stomp"; cT = 0; cHit = false; cTx = P.x; cTz = P.z; cMode = "stomp"; return; }
             if (sees && d < 8f && P.y >= 4f && cCool <= 0) { cSt = "grab"; cT = 0; cHit = false; cGot = false; cTx = P.x; cTz = P.z; cTy = P.y; Say("Pas op, hij grijpt! Spring weg!", 1.2f); cMode = "grab"; return; }
             ChefStep(cLx, cLz, 5.6f, dt); return;
         }
@@ -813,11 +824,12 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         }
         else Shadow(new Rect(Screen.width - 420 * s, 14 * s, 400 * s, 36 * s), "Levens: " + hp + "    Sleutels: " + keys + "/" + meta.game.recipes.Length, right, Color.white);
         if (msgT > 0) Shadow(new Rect(Screen.width * 0.2f, 90 * s, Screen.width * 0.6f, 140 * s), msg, new GUIStyle(st) { fontSize = Mathf.RoundToInt(32 * s) }, Color.white);
+        HideGUI(s, small);
         // kookbalk onderaan
         if (cook != null && R != null && new Vector2(P.x - Stn(cook.st.at).x, P.z - Stn(cook.st.at).z).magnitude < 16f)
         {
             var S = Stn(cook.st.at); bool nearC = new Vector2(P.x - S.x, P.z - S.z).magnitude < 4.2f; float p = Mathf.Clamp01(cook.t / cook.T), bw = 420 * s, bx = (Screen.width - bw) / 2, by = Screen.height - 150 * s;
-            Shadow(new Rect(Screen.width * 0.1f, by, Screen.width * 0.8f, 40 * s), cook.st.act == "wait" ? cook.st.doing : cook.st.how, st, new Color(1f, 0.92f, 0.6f));
+            Shadow(new Rect(Screen.width * 0.1f, by, Screen.width * 0.8f, 40 * s), cook.st.act == "wait" ? cook.st.doing : rub != null ? RubHint() : cook.st.how, st, new Color(1f, 0.92f, 0.6f));
             Panel(new Rect(bx - 3, by + 44 * s - 3, bw + 6, 18 * s + 6), Color.black); Panel(new Rect(bx, by + 44 * s, bw, 18 * s), new Color(0.16f, 0.1f, 0.05f)); Panel(new Rect(bx, by + 44 * s, bw * p, 18 * s), new Color(1f, 0.55f, 0.15f));
             Shadow(new Rect(Screen.width * 0.1f, by + 68 * s, Screen.width * 0.8f, 34 * s), cook.st.act == "wait" ? "Even wachten!" : nearC ? (cook.t > 0 ? "Goed zo, ga door!" : "") : "Kom terug naar " + S.name + "!", small2(small), Color.white);
         }
