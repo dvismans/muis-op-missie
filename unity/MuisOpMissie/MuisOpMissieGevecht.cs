@@ -470,6 +470,25 @@ public partial class MuisOpMissieSpel
     }
     void Swing(Dictionary<string, Transform> js, string joint, float x) { Transform t; if (js.TryGetValue(joint, out t)) t.localRotation = Quaternion.AngleAxis(-x * Mathf.Rad2Deg, Vector3.right) * rest[t]; }
 
+    // ---------- beeld: echte spiegeling op glanzende dingen (pannen, aanrecht, potten) ----------
+    ReflectionProbe probe; float probeT = 0f; Vector3 probeP; bool lookOn = true;
+    void SetupLook()
+    {
+        var pg = new GameObject("Spiegeling"); pg.transform.SetParent(transform, false); probe = pg.AddComponent<ReflectionProbe>();
+        probe.mode = ReflectionProbeMode.Realtime; probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting; probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
+        probe.resolution = 128; probe.size = new Vector3(400f, 200f, 400f); probe.intensity = 0.9f; probe.hdr = true; probe.nearClipPlane = 0.3f; probe.farClipPlane = 90f;
+        probe.clearFlags = ReflectionProbeClearFlags.SolidColor; probe.backgroundColor = new Color(0.1f, 0.07f, 0.05f); probe.shadowDistance = 0f; probe.importance = 10;
+        probeP = new Vector3(9999f, 0, 0);
+        QualitySettings.shadowDistance = 90f; if (sun != null) { sun.shadowBias = 0.03f; sun.shadowNormalBias = 0.6f; }
+        try { SetupLookURP(); } catch (System.Exception ex) { Debug.LogWarning("Beeld-instellingen overgeslagen: " + ex.Message); }
+    }
+    void UpdateLook(float dt)
+    {
+        if (probe == null) return; probeT -= dt;
+        var want = new Vector3(P.x, Mathf.Max(3.5f, P.y + 2.5f), P.z);
+        if (probeT <= 0 && (want - probeP).magnitude > 4f) { probeT = 1.2f; probeP = want; probe.transform.position = want; probe.backgroundColor = cam.backgroundColor; probe.RenderProbe(); }
+    }
+
     // ---------- tekst bij de gevechten ----------
     void FightGUI(float s, GUIStyle st)
     {
@@ -496,6 +515,7 @@ public partial class MuisOpMissieSpel
         if (a[0] == "endwave") { if (arena != null) { ClearAtk(); arena.q.Clear(); arena.brk = 9f; } return true; }
         if (a[0] == "lastwave") { if (arena != null) { ClearAtk(); arena.q.Clear(); arena.wave = arena.waves - 1; arena.brk = 9f; } return true; }
         if (a[0] == "foe") { var e = foes[int.Parse(a[1])]; P = e.p + new Vector3(0, a.Length > 2 ? float.Parse(a[2], ic) : 0f, a.Length > 3 ? float.Parse(a[3], ic) : 0f); V = Vector3.zero; yaw = Mathf.PI; return true; }
+        if (a[0] == "mooi") { lookOn = a[1] == "1"; if (lookVol != null) lookVol.enabled = lookOn; if (probe != null) probe.enabled = lookOn; return true; }
         if (a[0] == "cull") { foreach (var m in mats) if (m != null && m.HasProperty("_Cull")) m.SetFloat("_Cull", float.Parse(a[1], ic)); return true; }
         if (a[0] == "look") { yaw = Mathf.Atan2(float.Parse(a[1], ic) - P.x, float.Parse(a[2], ic) - P.z); if (a.Length > 3) pitch = float.Parse(a[3], ic); return true; }
         return false;

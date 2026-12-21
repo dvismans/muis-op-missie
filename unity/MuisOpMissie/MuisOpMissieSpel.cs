@@ -219,6 +219,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         P = new Vector3(meta.start[0], meta.start[1], meta.start[2]); V = Vector3.zero;
         mj = new Dictionary<string, Transform>(); mouse = BuildPrefab("mouse", mj); if (mouse != null) { mouse.SetParent(transform, false); foreach (var t in mouse.GetComponentsInChildren<Transform>(true)) rest[t] = t.localRotation; if (mj.ContainsKey("b")) bRest = mj["b"].localPosition; }
         LoadFight();
+        SetupLook();
         Say("Level 1: kook " + meta.game.recipes[0].n + "!", 3.5f);
     }
 
@@ -380,7 +381,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         if (ClickDown()) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         if (EscDown()) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         if (Cursor.lockState == CursorLockMode.Locked && !testOn) { var lk = LookIn(); yaw += lk.x * 0.0028f; pitch = Mathf.Clamp(pitch - lk.y * 0.0028f, -1.25f, 1.4f); }
-        gameT += dt; UpdatePlayer(dt); UpdateGame(dt); UpdateFight(dt); UpdateChef(dt); UpdateCamera(dt); UpdateWorld(dt);
+        gameT += dt; UpdatePlayer(dt); UpdateGame(dt); UpdateFight(dt); UpdateChef(dt); UpdateCamera(dt); UpdateWorld(dt); UpdateLook(dt);
         if (msgT > 0) msgT -= dt;
     }
 
