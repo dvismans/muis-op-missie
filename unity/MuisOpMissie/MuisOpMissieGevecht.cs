@@ -478,7 +478,7 @@ public partial class MuisOpMissieSpel
         probe.mode = ReflectionProbeMode.Realtime; probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting; probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
         probe.resolution = 128; probe.size = new Vector3(400f, 200f, 400f); probe.intensity = 0.9f; probe.hdr = true; probe.nearClipPlane = 0.3f; probe.farClipPlane = 90f;
         probe.clearFlags = ReflectionProbeClearFlags.SolidColor; probe.backgroundColor = new Color(0.1f, 0.07f, 0.05f); probe.shadowDistance = 0f; probe.importance = 10;
-        probeP = new Vector3(9999f, 0, 0);
+        probeP = new Vector3(9999f, 0, 0); QualitySettings.realtimeReflectionProbes = true;
         QualitySettings.shadowDistance = 90f; if (sun != null) { sun.shadowBias = 0.03f; sun.shadowNormalBias = 0.6f; }
         for (int i = 0; i < 2 && i < pool.Length; i++) { pool[i].shadows = LightShadows.Soft; pool[i].shadowStrength = 0.6f; pool[i].shadowBias = 0.05f; }   // de twee dichtstbijzijnde lampen geven schaduw
         try { SetupLookURP(); } catch (System.Exception ex) { Debug.LogWarning("Beeld-instellingen overgeslagen: " + ex.Message); }
