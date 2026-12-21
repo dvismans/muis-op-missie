@@ -444,7 +444,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
     {
         // in welke kamer ben je: naam tonen, mist en omgevingslicht van die kamer
         ZoneRec z = null; foreach (var q in meta.zones) if (P.x >= q.r[0] && P.x <= q.r[1] && P.z >= q.r[2] && P.z <= q.r[3]) { z = q; break; }
-        if (z != null && z != zone) { zone = z; Say(z.name, 1.8f); }
+        if (z != null && z != zone) { zone = z; if (arena == null) Say(z.name, 1.8f); }
         if (zone != null) { fogCol = Color.Lerp(fogCol, Hex(zone.fog), Mathf.Min(1, dt * 2)); hemiCol = Color.Lerp(hemiCol, Hex(zone.hemi), Mathf.Min(1, dt * 2)); }
         var fg = Lin(fogCol.r, fogCol.g, fogCol.b); RenderSettings.fogColor = fg; cam.backgroundColor = Lin(fogCol.r * 0.8f, fogCol.g * 0.8f, fogCol.b * 0.8f);
         var ground = Hex("#3a2616"); const float I = 0.62f;

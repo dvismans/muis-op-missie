@@ -480,6 +480,7 @@ public partial class MuisOpMissieSpel
         probe.clearFlags = ReflectionProbeClearFlags.SolidColor; probe.backgroundColor = new Color(0.1f, 0.07f, 0.05f); probe.shadowDistance = 0f; probe.importance = 10;
         probeP = new Vector3(9999f, 0, 0);
         QualitySettings.shadowDistance = 90f; if (sun != null) { sun.shadowBias = 0.03f; sun.shadowNormalBias = 0.6f; }
+        for (int i = 0; i < 2 && i < pool.Length; i++) { pool[i].shadows = LightShadows.Soft; pool[i].shadowStrength = 0.6f; pool[i].shadowBias = 0.05f; }   // de twee dichtstbijzijnde lampen geven schaduw
         try { SetupLookURP(); } catch (System.Exception ex) { Debug.LogWarning("Beeld-instellingen overgeslagen: " + ex.Message); }
     }
     void UpdateLook(float dt)
@@ -515,7 +516,7 @@ public partial class MuisOpMissieSpel
         if (a[0] == "endwave") { if (arena != null) { ClearAtk(); arena.q.Clear(); arena.brk = 9f; } return true; }
         if (a[0] == "lastwave") { if (arena != null) { ClearAtk(); arena.q.Clear(); arena.wave = arena.waves - 1; arena.brk = 9f; } return true; }
         if (a[0] == "foe") { var e = foes[int.Parse(a[1])]; P = e.p + new Vector3(0, a.Length > 2 ? float.Parse(a[2], ic) : 0f, a.Length > 3 ? float.Parse(a[3], ic) : 0f); V = Vector3.zero; yaw = Mathf.PI; return true; }
-        if (a[0] == "mooi") { lookOn = a[1] == "1"; if (lookVol != null) lookVol.enabled = lookOn; if (probe != null) probe.enabled = lookOn; return true; }
+        if (a[0] == "mooi") { lookOn = a[1] == "1"; if (lookVol != null) lookVol.enabled = lookOn; if (probe != null) probe.enabled = lookOn; for (int i = 0; i < 2 && i < pool.Length; i++) pool[i].shadows = lookOn ? LightShadows.Soft : LightShadows.None; return true; }
         if (a[0] == "cull") { foreach (var m in mats) if (m != null && m.HasProperty("_Cull")) m.SetFloat("_Cull", float.Parse(a[1], ic)); return true; }
         if (a[0] == "look") { yaw = Mathf.Atan2(float.Parse(a[1], ic) - P.x, float.Parse(a[2], ic) - P.z); if (a.Length > 3) pitch = float.Parse(a[3], ic); return true; }
         return false;
