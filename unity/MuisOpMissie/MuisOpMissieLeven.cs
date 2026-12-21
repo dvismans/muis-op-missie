@@ -110,4 +110,11 @@ public partial class MuisOpMissieSpel
         Shadow(new Rect(0, h * 0.84f + 44 * s, w, 34 * s), "WASD = lopen   muis = kijken   spatie = springen   shift = bukken", new GUIStyle(mid) { fontSize = Mathf.RoundToInt(20 * s) }, Color.white);
         return true;
     }
+    // vloeiende bewegingen: elk gewricht van Pino glijdt naar zijn nieuwe stand in plaats van te verspringen
+    readonly Dictionary<Transform, Quaternion> smoothQ = new Dictionary<Transform, Quaternion>();
+    void SmoothMouse(float dt)
+    {
+        if (mj == null) return; float k = 1f - Mathf.Exp(-dt * 16f);
+        foreach (var kv in mj) { var t = kv.Value; if (t == null) continue; Quaternion prev; var want = t.localRotation; if (!smoothQ.TryGetValue(t, out prev)) prev = want; var q = Quaternion.Slerp(prev, want, kv.Key.StartsWith("tail") || kv.Key.StartsWith("ear") ? 1f : k); t.localRotation = q; smoothQ[t] = q; }
+    }
 }

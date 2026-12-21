@@ -436,6 +436,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         Rot("body", s * 0.1f);
         for (int i = 0; i < 8; i++) Rot("tail" + i, i < 3 ? 0.25f : -0.06f - s * 0.04f, Mathf.Sin(animT * 3f - i * 0.6f) * 0.22f);
         Rot("earL", 0, Mathf.Sin(animT * 1.7f) * 0.06f); Rot("earR", 0, -Mathf.Sin(animT * 1.7f) * 0.06f);
+        SmoothMouse(dt);
     }
 
     void UpdateCamera(float dt)
@@ -752,8 +753,8 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         {   // boos: hij haalt ver uit en gooit met zijn hele lijf
             float thr = arena != null ? arena.thr : 0f, w = cWind, p = thr > 0 ? 1 - thr : -1f, whip = p >= 0 ? Mathf.Sin(Mathf.Min(1, p / 0.55f) * Mathf.PI / 2) : 0f, rec = p >= 0 ? Mathf.Max(0, (p - 0.55f) / 0.45f) : 0f; brow = 0.45f;
             float twist = Mathf.Sin(t * 2) * 0.05f, lean = 0f, arm = -0.5f + Mathf.Sin(t * 4 + 1) * 0.1f, el = -0.8f, aLx = -0.5f + Mathf.Sin(t * 4) * 0.1f, aLz = 0f, lL = 0f, kL = 0f, lR = 0f, aRz = 0f;
-            if (p >= 0) { twist = Mathf.Lerp(-0.7f + whip * 1.3f, 0, rec); lean = Mathf.Lerp(-0.22f + whip * 0.55f, 0, rec); arm = Mathf.Lerp(-3.7f + whip * 2.6f, -0.5f, rec); el = Mathf.Lerp(0.5f * (1 - whip), -0.8f, rec); lL = Mathf.Lerp(-0.55f * whip, 0, rec); kL = Mathf.Lerp(0.4f * whip, 0, rec); lR = Mathf.Lerp(0.35f * whip, 0, rec); cBodyWant = 6.4f - whip * 0.35f * (1 - rec); aLx = Mathf.Lerp(-1.2f + whip * 1.6f, -0.5f, rec); aRz = Mathf.Lerp(-1.05f, -0.25f, whip) * (1 - rec); }
-            else if (w > 0) { float e = w * w * (3 - 2 * w); twist = -0.7f * e; lean = -0.22f * e; arm = -0.5f - 3.2f * e; el = -0.5f + e; aLx = -0.5f - 0.7f * e; aLz = -0.3f * e; lR = 0.25f * e; cBodyWant = 6.4f + 0.15f * e; aRz = -1.05f * w; }
+            if (p >= 0) { twist = Mathf.Lerp(-0.7f + whip * 1.3f, 0, rec); lean = Mathf.Lerp(-0.22f + whip * 0.55f, 0, rec); arm = Mathf.Lerp(-2.9f + whip * 1.9f, -0.5f, rec); el = Mathf.Lerp(-1.0f * (1 - whip), -0.8f, rec); lL = Mathf.Lerp(-0.55f * whip, 0, rec); kL = Mathf.Lerp(0.4f * whip, 0, rec); lR = Mathf.Lerp(0.35f * whip, 0, rec); cBodyWant = 6.4f - whip * 0.35f * (1 - rec); aLx = Mathf.Lerp(-1.2f + whip * 1.6f, -0.5f, rec); aRz = Mathf.Lerp(0.85f, 0.2f, whip) * (1 - rec); }
+            else if (w > 0) { float e = w * w * (3 - 2 * w); twist = -0.7f * e; lean = -0.22f * e; arm = -0.5f - 2.4f * e; el = -0.5f - 0.5f * e; aLx = -0.5f - 0.7f * e; aLz = -0.3f * e; lR = 0.25f * e; cBodyWant = 6.4f + 0.15f * e; aRz = 0.85f * w; }
             else cBodyWant = 6.4f + Mathf.Abs(Mathf.Sin(t * 3)) * 0.08f;
             CSet("armL", aLx, 0, aLz); CSet("elL", -0.8f); CSet("armR", arm, 0, aRz); CSet("elR", el); CSet("body", lean, twist); CSet("head", 0.08f - lean * 0.5f); CSet("legL", lL); CSet("knL", kL); CSet("legR", lR);
         }
