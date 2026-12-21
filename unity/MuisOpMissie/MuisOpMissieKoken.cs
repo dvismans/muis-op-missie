@@ -101,7 +101,7 @@ public partial class MuisOpMissieSpel
     // ---------- springen: snijden, omkeren, hendel ----------
     void CookJump(Cook c, StationRec S)
     {
-        if (c.st.at == "pan") { flipT = 0.5f; PuffAt(new Vector3(S.x, S.y + 0.9f, S.z), 6, cWhite, 1.6f, 0.3f, 2.5f, 0.5f); }
+        if (c.st.at == "pan") { flipT = 0.5f; foreach (var m in inpan) Brown(m); Brown(stepShow); PuffAt(new Vector3(S.x, S.y + 0.9f, S.z), 6, cWhite, 1.6f, 0.3f, 2.5f, 0.5f); }
         else if (c.st.at == "plank")
         {
             string n = null; foreach (var k in c.st.need) if (k != "mes" && n == null) n = k; if (c.st.need.Length > 1) { int q = Mathf.FloorToInt(c.t / c.T * 4f - 0.01f); int j = 0; foreach (var k in c.st.need) if (k != "mes") { if (j == q % Mathf.Max(1, c.st.need.Length - 1)) n = k; j++; } }
@@ -115,7 +115,7 @@ public partial class MuisOpMissieSpel
 
     void UpdateCookFx(float dt)
     {
-        if (cook == null) { if (rub != null) RubEnd(); }
+        if (cook == null && (rub != null || heatAt != "" || mixT != null || ballN > 0)) CookFxEnd();
         // klaar met roosteren: het brood springt uit de broodrooster
         if (prevCook != null && cook == null)
         {
@@ -139,10 +139,11 @@ public partial class MuisOpMissieSpel
         // roeren: wat in de pan of de kom zit draait rond terwijl je rent
         if (cook != null && cook.st.act == "rub" && cook.st.at != "plank" && stirD > 0)
         {
-            var S = Stn(cook.st.at); float da = stirD * 1.1f; stirA += stirD; float cs = Mathf.Cos(da), sn = Mathf.Sin(da);
+            var S = Stn(cook.st.at); float da = stirD * 1.1f; stirA += stirD; stirTot += stirD; if (cook.st.at == "molen") { GrindUpdate(cook, S, stirD); da = 0; stirA = 0; } float cs = Mathf.Cos(da), sn = Mathf.Sin(da);
             foreach (var m in inpan) { var p = m.t.position; float x = p.x - S.x, z = p.z - S.z; m.t.position = new Vector3(S.x + x * cs - z * sn, p.y, S.z + x * sn + z * cs); m.t.Rotate(0, da * 40f, 0, Space.World); }
             if (stirA > 1.3f) { stirA = 0; PuffAt(new Vector3(S.x, S.y + 0.5f, S.z), 3, inpan.Count > 0 ? IngCol(inpan[UnityEngine.Random.Range(0, inpan.Count)].n.Substring(4)) : cWhite, 1.8f, 0.18f, 1.2f, 0.85f); }
         }
+        if (cook != null && (cook.st.at == "kom" || cook.st.at == "pot")) MixUpdate(cook, Stn(cook.st.at), dt);
         stirD = 0;
         // het mes in Pino's hand, met de boter of jam op de punt
         if (rub != null && mouse != null)
@@ -152,6 +153,69 @@ public partial class MuisOpMissieSpel
             rub.tip.position = hp + f * (rub.knife != null ? 0.62f : 0.3f) + Vector3.up * 0.02f;
         }
     }
+
+    // ---------- vuur aanzetten, beslag dat verandert, bruin bakken, de vleesmolen ----------
+    Transform dial, dialPtr, mixT; Material dialM, mixM; string heatAt = ""; bool heatOn = false; float flameT = 0f, crankA = 0f, mixK = 0f; int ballN = 0; Color mixTo; readonly List<Transform> lumps = new List<Transform>(); readonly Dictionary<Transform, Vector3> baseSc = new Dictionary<Transform, Vector3>();
+    static bool NeedsHeat(string at) { return at == "pan" || at == "pot" || at == "oven"; }
+    GameObject Ball(Color c, Vector3 pos, Vector3 sc, out Material m) { var g = new GameObject("kookding"); g.transform.SetParent(transform, false); g.AddComponent<MeshFilter>().sharedMesh = puffMesh; var mr = g.AddComponent<MeshRenderer>(); m = ColMat(c); mr.sharedMaterial = m; mr.shadowCastingMode = ShadowCastingMode.Off; g.transform.position = pos; g.transform.localScale = sc; return g; }
+    Vector3 DialPos(StationRec S) { return S.floor ? new Vector3(S.x - 1.2f, 0f, S.z + 3.2f) : new Vector3(41.0f, 6.4f, S.z + 0.2f); }
+    // true als het vuur brandt; anders staat er een grote draaiknop waar je tegenaan moet rennen
+    bool Heat(Cook c, StationRec S, float dt)
+    {
+        if (heatAt != c.st.at) { HeatOff(); heatAt = c.st.at; var dp = DialPos(S); Material m; dial = Ball(new Color(0.75f, 0.1f, 0.08f), dp + Vector3.up * 0.3f, new Vector3(1.3f, 0.6f, 1.3f), out dialM).transform; dialPtr = Ball(Color.white, dp + new Vector3(0, 0.6f, 0.3f), new Vector3(0.16f, 0.1f, 0.6f), out m).transform; }
+        if (!heatOn)
+        {
+            var dp = DialPos(S); float dx = P.x - dp.x, dz = P.z - dp.z, d = Mathf.Sqrt(dx * dx + dz * dz);
+            if (d < 1.05f && Mathf.Abs(P.y - dp.y) < 1.5f) { heatOn = true; SetCol(dialM, new Color(0.2f, 0.7f, 0.25f)); dialPtr.position = dp + new Vector3(0.3f, 0.6f, 0); dialPtr.rotation = Quaternion.Euler(0, 90f, 0); PuffAt(dp + Vector3.up * 0.8f, 10, new Color(1f, 0.7f, 0.2f), 2.5f, 0.2f, 1f, 0.9f); Shake(0.04f); Say(S.floor ? "Klik! De oven staat aan." : "Klik! Het vuur brandt.", 1.6f); }
+            return heatOn;
+        }
+        flameT -= dt;
+        if (flameT <= 0)
+        {
+            flameT = 0.07f; float a = UnityEngine.Random.value * 6.28f, r = c.st.at == "pot" ? 1.15f : 1.0f;
+            if (S.floor) PuffAt(new Vector3(S.x + 1.6f, 1.2f + UnityEngine.Random.value * 2.5f, S.z + (UnityEngine.Random.value - 0.5f) * 3f), 1, new Color(1f, 0.5f, 0.1f), 0.4f, 0.3f, 1.5f, 0.5f);
+            else PuffAt(new Vector3(S.x + Mathf.Cos(a) * r, 6.5f, S.z + Mathf.Sin(a) * r), 1, new Color(0.25f, 0.5f, 1f), 0.3f, 0.2f, 2.2f, 0.9f);
+        }
+        return true;
+    }
+    void HeatOff() { if (dial != null) Destroy(dial.gameObject); if (dialPtr != null) Destroy(dialPtr.gameObject); dial = null; dialPtr = null; heatAt = ""; heatOn = false; }
+    string HeatHint(StationRec S) { return S.floor ? "Ren tegen de rode knop om de oven aan te zetten!" : "Ren tegen de rode knop om het vuur aan te zetten!"; }
+
+    void MixStart(Cook c, StationRec S)
+    {
+        MixEnd(); bool kom = c.st.at == "kom"; Color sum = Color.black; int n = 0; foreach (var k in c.st.need) { sum += IngCol(k); n++; } mixTo = n > 0 ? sum / n : new Color(0.95f, 0.85f, 0.5f); if (kom) mixTo = Color.Lerp(mixTo, new Color(1f, 0.86f, 0.42f), 0.6f); else mixTo = Color.Lerp(mixTo, new Color(0.9f, 0.9f, 0.85f), 0.3f);
+        mixT = Ball(Color.white, new Vector3(S.x, S.y, S.z), Vector3.one, out mixM).transform; mixK = 0;
+        for (int i = 0; i < 6; i++) { Material m; float a = i * 1.05f; lumps.Add(Ball(i % 2 == 0 ? Color.white : IngCol(c.st.need[i % c.st.need.Length]), Vector3.zero, Vector3.one * 0.3f, out m).transform); }
+        baseSc.Clear(); foreach (var m in inpan) baseSc[m.t] = m.t.localScale;
+    }
+    void MixEnd() { if (mixT != null) Destroy(mixT.gameObject); mixT = null; foreach (var l in lumps) if (l != null) Destroy(l.gameObject); lumps.Clear(); baseSc.Clear(); }
+    void MixUpdate(Cook c, StationRec S, float dt)
+    {
+        if (mixT == null) MixStart(c, S); bool kom = c.st.at == "kom"; float k = Mathf.Clamp01(c.t / c.T); mixK = Mathf.Lerp(mixK, k, Mathf.Min(1, dt * 6f));
+        float r = kom ? 0.75f + 0.5f * mixK : 0.95f, y = kom ? S.y + 0.2f + 0.55f * mixK : S.y + 0.25f; mixT.position = new Vector3(S.x, y, S.z); mixT.localScale = new Vector3(r * 2, 0.16f, r * 2); SetCol(mixM, Color.Lerp(Color.white, mixTo, mixK));
+        // klontjes en strepen draaien rond en verdwijnen als het glad wordt
+        for (int i = 0; i < lumps.Count; i++) { float a = stirTot * 1.1f + i * 1.05f, lr = r * (0.3f + 0.1f * (i % 3)); lumps[i].position = new Vector3(S.x + Mathf.Cos(a) * lr, y + 0.07f, S.z + Mathf.Sin(a) * lr); lumps[i].localScale = new Vector3(0.38f, 0.12f, 0.24f) * (1f - mixK) * (1.2f - 0.1f * i); }
+        foreach (var m in inpan) { Vector3 b; if (baseSc.TryGetValue(m.t, out b)) m.t.localScale = b * Mathf.Max(0.02f, 1f - 1.15f * mixK); }
+        if (!kom && heatOn && UnityEngine.Random.value < dt * 8f) PuffAt(new Vector3(S.x + (UnityEngine.Random.value - 0.5f) * 1.2f, y + 0.1f, S.z + (UnityEngine.Random.value - 0.5f) * 1.2f), 1, cWhite, 0.6f, 0.16f, 1.5f, 0.8f);
+    }
+    float stirTot = 0f;
+    // bij elke keer omkeren wordt het eten een beetje bruiner
+    void Brown(Small s) { if (s == null) return; foreach (var r in s.t.GetComponentsInChildren<Renderer>()) foreach (var m in r.materials) { string pn = m.HasProperty("_BaseColor") ? "_BaseColor" : m.HasProperty("_Color") ? "_Color" : null; if (pn == null) continue; var c = m.GetColor(pn); var b = Color.Lerp(c, new Color(0.5f, 0.28f, 0.1f, c.a), 0.2f); b.a = c.a; m.SetColor(pn, b); } }
+
+    void GrindUpdate(Cook c, StationRec S, float mvd)
+    {
+        crankA += mvd * 70f; Transform tt; if (tagT.TryGetValue("slinger", out tt)) tt.rotation = Quaternion.Euler(0, 0, crankA);
+        float k = Mathf.Clamp01(c.t / c.T); foreach (var m in inpan) { Vector3 b; if (!baseSc.TryGetValue(m.t, out b)) { b = m.t.localScale; baseSc[m.t] = b; } m.t.localScale = b * Mathf.Max(0.05f, 1f - k); m.t.Rotate(0, mvd * 60f, 0, Space.World); }
+        var outP = new Vector3(S.x - 1.7f, S.y - 1.65f, S.z);
+        if (mvd > 0.01f && UnityEngine.Random.value < 0.5f) PuffAt(outP, 1, new Color(0.85f, 0.4f, 0.38f), 0.8f, 0.14f, -0.6f, 0.95f);
+        int want = Mathf.FloorToInt(k * 4.001f);
+        while (ballN < want)
+        {
+            var s = MakeSmall("ing_gehakt", 0.62f); s.t.position = outP; float a = ballN * 1.6f + 0.4f; var to = new Vector3(S.x - 2.3f + Mathf.Cos(a) * 0.45f, S.y - 3.1f + 0.12f + s.y0, S.z + Mathf.Sin(a) * 0.45f);
+            bits.Add(new Bit { s = s, v = new Vector3((to.x - outP.x) / 0.35f, 2.2f, (to.z - outP.z) / 0.35f), life = 0, floorY = to.y, stay = true }); ballN++; PuffAt(outP, 5, new Color(0.85f, 0.4f, 0.38f), 1.6f, 0.16f, 0.5f, 0.9f); Shake(0.03f);
+        }
+    }
+    void CookFxEnd() { RubEnd(); HeatOff(); MixEnd(); ballN = 0; baseSc.Clear(); }
 
     // ---------- verstoppen ----------
     // Sta je vlak achter iets dat hoger is dan Pino, gezien vanaf de chef, dan ziet hij je niet. Staat hij bijna boven op je, dan kijkt hij eroverheen.

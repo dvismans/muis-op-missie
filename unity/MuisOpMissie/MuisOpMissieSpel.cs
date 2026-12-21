@@ -596,7 +596,8 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         {
             var c = cook; bool nearC = dS < 4.2f && (S.floor ? P.y < 3f : P.y > S.y - 3f);
             // JIJ doet het werk: heen en weer rennen om te smeren / roeren / mengen, springen om te snijden, om te keren of de hendel in te duwen. Alleen de oven bakt vanzelf.
-            if (c.st.act == "wait") c.t += dt;
+            if (NeedsHeat(c.st.at) && !Heat(c, S, dt)) { }
+            else if (c.st.act == "wait") c.t += dt;
             else if (c.st.act == "rub" && c.st.at == "plank") RubUpdate(c, S, dt);
             else if (nearC)
             {
@@ -608,7 +609,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
             if (c.st.at != "plank") for (int i = 0; i < inpan.Count; i++) inpan[i].t.position += Vector3.up * (Mathf.Sin(gameT * 9f + i * 1.3f) * 0.004f);
             if (c.t >= c.T)
             {
-                foreach (var m in inpan) Kill(m); inpan.Clear(); cook = null; RubEnd();
+                foreach (var m in inpan) Kill(m); inpan.Clear(); cook = null; CookFxEnd();
                 if (stp < c.R.steps.Length - 1) { used.AddRange(c.st.need); pan.Clear(); stp++; Say("Gelukt: " + c.st.label + ". Nu: " + Cur(c.R).label, 3.5f); }
                 else CookDone(c.R);
             }
@@ -829,7 +830,7 @@ public partial class MuisOpMissieSpel : MonoBehaviour
         if (cook != null && R != null && new Vector2(P.x - Stn(cook.st.at).x, P.z - Stn(cook.st.at).z).magnitude < 16f)
         {
             var S = Stn(cook.st.at); bool nearC = new Vector2(P.x - S.x, P.z - S.z).magnitude < 4.2f; float p = Mathf.Clamp01(cook.t / cook.T), bw = 420 * s, bx = (Screen.width - bw) / 2, by = Screen.height - 150 * s;
-            Shadow(new Rect(Screen.width * 0.1f, by, Screen.width * 0.8f, 40 * s), cook.st.act == "wait" ? cook.st.doing : rub != null ? RubHint() : cook.st.how, st, new Color(1f, 0.92f, 0.6f));
+            Shadow(new Rect(Screen.width * 0.1f, by, Screen.width * 0.8f, 40 * s), NeedsHeat(cook.st.at) && !heatOn ? HeatHint(S) : cook.st.act == "wait" ? cook.st.doing : rub != null ? RubHint() : cook.st.how, st, new Color(1f, 0.92f, 0.6f));
             Panel(new Rect(bx - 3, by + 44 * s - 3, bw + 6, 18 * s + 6), Color.black); Panel(new Rect(bx, by + 44 * s, bw, 18 * s), new Color(0.16f, 0.1f, 0.05f)); Panel(new Rect(bx, by + 44 * s, bw * p, 18 * s), new Color(1f, 0.55f, 0.15f));
             Shadow(new Rect(Screen.width * 0.1f, by + 68 * s, Screen.width * 0.8f, 34 * s), cook.st.act == "wait" ? "Even wachten!" : nearC ? (cook.t > 0 ? "Goed zo, ga door!" : "") : "Kom terug naar " + S.name + "!", small2(small), Color.white);
         }
